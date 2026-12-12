@@ -19,6 +19,7 @@ import type React from "react";
 import {
   CARD_W,
   cardCode,
+  cardRowY,
   cardSize,
   fileLinks,
   layoutFrames,
@@ -891,7 +892,11 @@ function Canvas() {
         const fa = geo.frameOf.get(e.source);
         const fb = geo.frameOf.get(e.target);
         if (!fa || !fb) continue;
-        const d = fa === fb ? localPath(e, geo, routing.routers) : throughPath(e, geo, routing.routers, routing.trunks);
+        // start at the exact row that uses the target, not the middle of the card
+        const src = byId.get(e.source);
+        const rect = geo.abs.get(e.source);
+        const rowY = src && rect && e.lines.length ? cardRowY(src, rect, e.lines[0]) ?? undefined : undefined;
+        const d = fa === fb ? localPath(e, geo, routing.routers, rowY) : throughPath(e, geo, routing.routers, routing.trunks, rowY);
         if (!d) continue;
         // "used by" and "uses" in two colours, so direction reads at a glance
         const dir = e.target === focus ? "in" : "out";

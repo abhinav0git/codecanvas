@@ -251,7 +251,17 @@ function contains(outer: Rect, inner: Rect): boolean {
 }
 
 /** Orthogonal path for a same-file edge, or null when it cannot be drawn sensibly (e.g. a member pointing at its own class). */
-export function localPath(e: GEdge, geo: Geometry, routers: Routers): string | null {
+/**
+ * Moves a routed line's start from the middle of the card's side to the row `rowY` that uses the target: a short
+ * stub out of that row joins the routed path in the card's clearance gap, so the line touches the exact code line.
+ */
+function fromRow(pts: Pt[], side: Side, rowY: number | undefined): Pt[] {
+  if (rowY === undefined || (side !== "l" && side !== "r") || pts.length < 2) return pts;
+  return [{ x: pts[0].x, y: rowY }, { x: pts[1].x, y: rowY }, ...pts.slice(1)];
+}
+
+/** `rowY`: the y of the source card's row that uses the target, when known (see cardRowY). */
+export function localPath(e: GEdge, geo: Geometry, routers: Routers, rowY?: number): string | null {
   const s = geo.abs.get(e.source);
   const t = geo.abs.get(e.target);
   const frame = geo.frameOf.get(e.source);
@@ -259,7 +269,7 @@ export function localPath(e: GEdge, geo: Geometry, routers: Routers): string | n
   if (contains(s, t) || contains(t, s)) return null;
   const [sa, sb] = localSides(s, t);
   const pts = routers.get(frame).route(sidePoint(s, sa), sa, sidePoint(t, sb), sb);
-  return roundedPath(nudge(pts, laneOffset(e.target, 2)));
+  return roundedPath(fromRow(nudge(pts, laneOffset(e.target, 2)), sa, rowY));
 }
 
 /** A port on a frame side, level with the card it serves, moved onto a grid line the frame's router already has. */
@@ -275,7 +285,7 @@ function snapPort(router: FrameRouter, frame: Rect, side: Side, card: Rect): Pt 
 }
 
 /** Full path for one cross-file edge: card -> own frame port, bundle curve, target frame port -> card. */
-export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: Map<string, Trunk>): string | null {
+export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: Map<string, Trunk>, rowY?: number): string | null {
   const fa = geo.frameOf.get(e.source);
   const fb = geo.frameOf.get(e.target);
   if (!fa || !fb || fa === fb) return null;
@@ -297,7 +307,7 @@ export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: M
   const s = geo.abs.get(e.source)!;
   if (e.source !== fa) {
     const side = pa.side;
-    parts.push(roundedPath(routers.get(fa).route(sidePoint(s, side), side, pa.pt, OPPOSITE[pa.side])));
+    parts.push(roundedPath(fromRow(routers.get(fa).route(sidePoint(s, side), side, pa.pt, OPPOSITE[pa.side]), side, rowY)));
   }
   parts.push(trunk && trunk.d ? trunk.d : trunkPath(pa.pt, pa.side, pb.pt, pb.side));
   const t = geo.abs.get(e.target)!;
