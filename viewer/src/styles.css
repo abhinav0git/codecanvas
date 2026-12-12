@@ -620,22 +620,21 @@ button {
   font-size: 11.5px;
 }
 .peek-body {
-  position: relative;
   margin: 8px 0 10px;
+  max-height: calc(100vh - 140px);
   overflow: hidden;
 }
-.peek-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 18px;
+/* one row per source line; long lines wrap under their own text, the number stays on the first visual line */
+.peek-row {
+  display: flex;
+  align-items: flex-start;
+}
+.peek-row.here {
   background: var(--line-mark);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.peek-gutter {
-  position: absolute;
-  left: 0;
-  top: 0;
+.peek-num {
+  flex: none;
   width: 44px;
   padding-right: 10px;
   text-align: right;
@@ -643,11 +642,13 @@ button {
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
-.peek-code {
-  position: relative;
-  margin: 0 0 0 52px;
+.peek-row code {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
   font: 13px/18px var(--mono);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--fg-2);
   tab-size: 4;
 }
