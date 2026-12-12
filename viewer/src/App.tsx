@@ -155,6 +155,14 @@ function Canvas() {
   const [live, setLive] = useState<"connecting" | "live" | "offline">("connecting");
   const [kinds, setKinds] = useState<Set<string>>(() => new Set(load<string[]>("cc.kinds.v2", [...DEFAULT_KINDS])));
   const [showHubs, setShowHubs] = useState<boolean>(() => load("cc.hubs", false));
+  /** The code peek under the pointer at outline zoom; P turns it on and off. */
+  const [peekOn, setPeekOn] = useState<boolean>(() => load("cc.peek", true));
+  const togglePeek = useCallback(() => {
+    setPeekOn((on) => {
+      save("cc.peek", !on);
+      return !on;
+    });
+  }, []);
   const [mode, setMode] = useState<Arrange>(() => load<Arrange>("cc.arrange.v2", "folders"));
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -1351,6 +1359,9 @@ function Canvas() {
       } else if (!typing && !mod && traceRef.current && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
         e.preventDefault();
         moveTraceRef.current(traceRef.current.at + (e.key === "ArrowRight" ? 1 : -1));
+      } else if (!typing && !mod && !e.altKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        togglePeek();
       } else if (!typing && !mod && e.key.toLowerCase() === "t" && selectedRef.current) {
         e.preventDefault();
         openTraceRef.current(selectedRef.current);
@@ -1381,7 +1392,7 @@ function Canvas() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [fit, rf]);
+  }, [fit, rf, togglePeek]);
 
   const relayout = useCallback(
     (m: Arrange = modeRef.current) => {
@@ -1535,6 +1546,14 @@ function Canvas() {
               ))}
             </div>
           )}
+          <button
+            className={`btn peek-btn${peekOn ? " on" : ""}`}
+            onClick={togglePeek}
+            aria-pressed={peekOn}
+            title={`${peekOn ? "Hide" : "Show"} the code under the pointer when code is too small to read (P)`}
+          >
+            Peek
+          </button>
           <button className="btn fit-btn" onClick={fit} title="Zoom to fit everything (⇧1)">
             Fit
           </button>
@@ -1558,7 +1577,7 @@ function Canvas() {
         </div>
       </header>
       <div className="stage">
-        <Peek byId={byId} positions={positions} sizes={layout.size} disabled={dragging !== null} />
+        <Peek byId={byId} positions={positions} sizes={layout.size} disabled={!peekOn || dragging !== null} />
         <OffscreenPointers focus={focus} edges={graph?.edges ?? EMPTY_EDGES} abs={geo?.abs} byId={byId} disabled={overview} />
         <ReactFlow
           nodes={nodes}
