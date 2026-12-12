@@ -5,5 +5,7 @@ __pycache__/
 viewer/node_modules/
 dist/
 
-# notes and docs stay local
+# notes stay local; the public docs below are tracked
 *.md
+!README.md
+!CONTRIBUTING.md
