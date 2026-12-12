@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>codecanvas · a live map of your codebase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="codecanvas turns a Python repo into a live, zoomable canvas: every function is a card, every call is a line, and every run can be played step by step.">
+<script>document.documentElement.classList.add("js")</script>
 <style>
   :root {
     --bg: #0d0e11;
@@ -18,8 +22,10 @@
     --in: #f2a65a;
     --green: #4fd18b;
     --purple: #a78bfa;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* strong ease-out for things entering; plain ease for colour changes */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
   @media (prefers-color-scheme: light) {
     :root {
@@ -36,16 +42,22 @@
     }
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
     font: 16px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
   main { max-width: 760px; margin: 0 auto; padding: 0 24px; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  a { color: var(--accent); text-decoration: none; transition: color 150ms ease; }
   code, kbd, pre { font-family: var(--mono); }
 
   header { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
@@ -60,22 +72,90 @@
     width: 7px; height: 7px; border-radius: 50%; background: var(--green);
     box-shadow: 0 0 0 2px var(--bg);
   }
-  nav a { color: var(--muted); font-size: 14px; margin-left: 20px; }
-
-  .hero { padding: 56px 0 32px; }
-  h1 { margin: 0 0 16px; font-size: clamp(32px, 6vw, 46px); line-height: 1.1; letter-spacing: -0.02em; }
-  .lede { margin: 0 0 28px; color: var(--muted); font-size: 18px; max-width: 600px; }
-  .cmd {
-    display: inline-flex; align-items: center; gap: 10px;
-    padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px;
-    background: var(--surface); font: 14px/1.4 var(--mono);
+  @media (prefers-reduced-motion: no-preference) {
+    .logo::before {
+      content: ""; position: absolute; right: -3px; bottom: 0;
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      animation: live 2.8s ease-out infinite;
+    }
   }
-  .cmd::before { content: "$"; color: var(--faint); }
+  @keyframes live { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+  nav { display: flex; gap: 4px; margin-right: -10px; }
+  nav a { color: var(--muted); font-size: 14px; padding: 6px 10px; border-radius: 8px; transition: color 150ms ease, background-color 150ms ease; }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover { color: var(--fg); background: var(--surface); }
+    .grid > div:hover h3 { color: var(--accent); }
+  }
+  @media (max-width: 560px) { nav a:not(.gh) { display: none; } }
+
+  /* header and hero share a wider frame than the reading column below, so the screenshot can be big */
+  .wide { width: min(1160px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
+  /* hero: headline and copy on the left, two actions, then feature tabs above the product screenshot */
+  .hero { padding: 72px 0 24px; }
+  h1 { margin: 0 0 16px; font-size: clamp(34px, 5.6vw, 56px); line-height: 1.04; letter-spacing: -0.03em; font-weight: 500; max-width: 760px; }
+  h1 .soft { color: var(--muted); }
+  .lede { margin: 0 0 28px; color: var(--muted); font-size: 17px; line-height: 1.55; max-width: 580px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px;
+    background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 600;
+    transition: transform 160ms var(--ease-out), opacity 150ms ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { opacity: .88; } }
+  /* the command doubles as a copy button: press feedback plus a blurred label swap */
+  .cmd {
+    display: inline-flex; align-items: center; gap: 10px; height: 40px;
+    padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); color: var(--fg); font: 14px/1.4 var(--mono); cursor: pointer;
+    transition: transform 160ms var(--ease-out), border-color 150ms ease;
+  }
+  .cmd:active { transform: scale(0.97); }
+  .cmd .ps { color: var(--faint); }
+  .cmd .hint {
+    display: inline-grid; place-items: center; min-width: 74px; padding: 3px 8px; border-radius: 6px;
+    background: var(--bg); color: var(--muted); font: 12px/1.5 var(--sans);
+  }
+  .cmd .hint span { display: inline-flex; align-items: center; gap: 5px; }
+  .cmd .hint svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .cmd .hint span { grid-area: 1 / 1; transition: opacity 200ms ease, filter 200ms ease, transform 200ms var(--ease-out); }
+  .cmd .hint .done { opacity: 0; filter: blur(2px); transform: translateY(4px); color: var(--green); }
+  .cmd.copied .hint .idle { opacity: 0; filter: blur(2px); transform: translateY(-4px); }
+  .cmd.copied .hint .done { opacity: 1; filter: none; transform: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .cmd:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  }
 
   /* the screenshot breaks out of the text column so the code on it stays readable */
-  figure { margin: 40px 0 8px; width: min(1160px, calc(100vw - 48px)); position: relative; left: 50%; transform: translateX(-50%); }
-  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-  figcaption { margin-top: 10px; color: var(--faint); font-size: 13px; text-align: center; }
+  /* feature tabs: each one swaps the screenshot below, with a short blurred crossfade */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 56px; border-top: 1px solid var(--line); }
+  .tab {
+    position: relative; display: flex; flex-direction: column; justify-content: flex-start;
+    padding: 16px 20px 18px 0; border: 0; background: none; text-align: left; cursor: pointer;
+    font: inherit; color: var(--muted);
+  }
+  .tab + .tab { padding-left: 20px; border-left: 1px solid var(--line); }
+  .tab::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--fg);
+    transform: scaleX(0); transform-origin: left; transition: transform 300ms var(--ease-out);
+  }
+  .tab[aria-selected="true"]::before { transform: scaleX(1); }
+  .tab b { display: block; margin-bottom: 3px; color: var(--muted); font-size: 15px; transition: color 150ms ease; }
+  .tab span { display: block; font-size: 14px; line-height: 1.45; color: var(--faint); transition: color 150ms ease; }
+  .tab[aria-selected="true"] b { color: var(--fg); }
+  .tab[aria-selected="true"] span { color: var(--muted); }
+  @media (hover: hover) and (pointer: fine) { .tab:hover b { color: var(--fg); } }
+  @media (max-width: 640px) { .tab span { display: none; } .tab { padding-right: 8px; } .tab + .tab { padding-left: 12px; } }
+  figure { margin: 8px 0 8px; }
+  .shots { position: relative; display: grid; border-radius: 14px; background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px rgba(0, 0, 0, .55), 0 8px 20px -12px rgba(0, 0, 0, .35); overflow: hidden; }
+  .shots img { grid-area: 1 / 1; opacity: 0; filter: blur(4px); transition: opacity 250ms ease, filter 250ms ease; }
+  .shots img.on { opacity: 1; filter: none; }
+  figure img {
+    display: block; width: 100%; height: auto;
+  }
+  figcaption { margin: 16px auto 0; max-width: 620px; color: var(--faint); font-size: 13px; text-align: center; }
+  figcaption code { color: var(--muted); }
 
   section { padding: 40px 0; border-top: 1px solid var(--line); }
   section:first-of-type { border-top: 0; }
@@ -83,7 +163,8 @@
 
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 32px; }
   @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
-  .grid h3 { margin: 0 0 4px; font-size: 16px; }
+  .grid h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: -0.01em; transition: color 150ms ease; }
+  .grid h3 i { font: 500 11px/1 var(--mono); font-style: normal; color: var(--faint); margin-right: 8px; vertical-align: 2px; }
   .grid p { margin: 0; color: var(--muted); font-size: 15px; }
 
   pre {
@@ -104,74 +185,105 @@
     background: var(--surface); font-size: 12.5px; text-align: center; color: var(--fg);
   }
 
-  footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--faint); font-size: 14px; }
+  footer { display: flex; justify-content: space-between; padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--faint); font-size: 14px; }
+  footer a { color: var(--muted); }
+
+  /* motion: the hero settles in once, sections fade up as they scroll in. Transform and opacity only. */
+  @media (prefers-reduced-motion: no-preference) {
+    .rise { animation: rise 700ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 60ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+    .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); }
+    .js .reveal.in { opacity: 1; transform: none; }
+    .js .reveal .grid > div { opacity: 0; transform: translateY(8px); transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); transition-delay: calc(var(--i, 0) * 45ms + 80ms); }
+    .js .reveal.in .grid > div { opacity: 1; transform: none; }
+    figure.rise { animation-duration: 900ms; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise { animation: fade 300ms ease both; }
+    @keyframes fade { from { opacity: 0; } }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header>
+  <header class="wide">
     <span class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="fg" d="M10 4C7.5 4 7.5 5 7.5 7V9.5C7.5 11 6.5 12 5 12C6.5 12 7.5 13 7.5 14.5V17C7.5 19 7.5 20 10 20"/><path class="acc" d="M17 4C14.5 4 14.5 5 14.5 7V9.5C14.5 11 13.5 12 12 12C13.5 12 14.5 13 14.5 14.5V17C14.5 19 14.5 20 17 20"/></svg></span> codecanvas</span>
     <nav>
       <a href="#features">Features</a>
       <a href="#start">Get started</a>
       <a href="#keys">Shortcuts</a>
-      <a href="https://github.com/abhinav0git/codecanvas">GitHub</a>
+      <a class="gh" href="https://github.com/abhinav0git/codecanvas">GitHub</a>
     </nav>
   </header>
 
-  <div class="hero">
-    <h1>See how your code<br>actually connects.</h1>
-    <p class="lede">
+  <div class="hero wide">
+    <h1 class="rise" style="--i:1">See how your code<br><span class="soft">actually connects.</span></h1>
+    <p class="lede rise" style="--i:2">
       codecanvas turns a Python repo into a live, zoomable canvas. Every function, class and constant is a card,
       every call is a line, and every run can be played step by step. It updates while you code.
     </p>
-    <span class="cmd">codecanvas serve</span>
+    <div class="actions rise" style="--i:3">
+      <a class="btn" href="#start">Get started</a>
+      <button class="cmd" type="button" data-copy="codecanvas serve" aria-label="Copy the command codecanvas serve">
+        <span class="ps">$</span> codecanvas serve
+        <span class="hint" aria-hidden="true"><span class="idle"><svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.8"/><path d="M10.5 5.5V4.2c0-1-.7-1.7-1.7-1.7H4.2c-1 0-1.7.7-1.7 1.7v4.6c0 1 .7 1.7 1.7 1.7h1.3"/></svg>Copy</span><span class="done"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Copied</span></span>
+      </button>
+    </div>
 
-    <figure>
-      <img src="screenshot.jpg" width="2400" height="1500" alt="codecanvas showing its own source: module_body traced, with its callers, its numbered calls on the canvas, and the trace dock listing them in run order">
-      <figcaption>codecanvas on its own code: <code>module_body</code> traced. Dashed lines are its callers and what it calls; the dock lists the calls in the order they run.</figcaption>
+    <div class="tabs rise" style="--i:4" role="tablist" aria-label="What you can do">
+      <button class="tab" role="tab" aria-selected="true" data-shot="0"><b>Trace a function</b><span>Who calls it, and every call it makes in the order it runs.</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-shot="1"><b>Play a flow</b><span>Step through a script, route or test, card by card.</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-shot="2"><b>See the folders</b><span>How folders depend on each other, heaviest links first.</span></button>
+    </div>
+    <figure class="rise" style="--i:5">
+      <div class="shots">
+        <img class="on" src="shot-trace.jpg" width="2400" height="1500" alt="codecanvas tracing module_body in its own code: callers, numbered calls on the canvas, and the trace dock listing them in run order">
+        <img src="shot-flows.jpg" width="2400" height="1500" loading="lazy" alt="codecanvas playing a nine-step flow from a test, with the steps listed along the top of the dock">
+        <img src="shot-folders.jpg" width="2400" height="1500" loading="lazy" alt="codecanvas at folder level with codecanvas/lang selected, listing the files that use it and the files it depends on">
+      </div>
+      <figcaption>codecanvas, running on its own code.</figcaption>
     </figure>
   </div>
 
-  <section id="features">
+  <section id="features" class="reveal">
     <h2>What it gives you</h2>
     <div class="grid">
-      <div>
-        <h3>A map, not a file tree</h3>
+      <div style="--i:0">
+        <h3><i>01</i>A map, not a file tree</h3>
         <p>Folders are boxes, files are frames, and every function, class and constant is a card with its code on it.</p>
       </div>
-      <div>
-        <h3>Every connection, drawn</h3>
+      <div style="--i:1">
+        <h3><i>02</i>Every connection, drawn</h3>
         <p>Calls, constant reads, instantiation, inheritance and decorators across files. Lines leave on the right and arrive on the left.</p>
       </div>
-      <div>
-        <h3>Trace any function</h3>
+      <div style="--i:2">
+        <h3><i>03</i>Trace any function</h3>
         <p>See who calls it, on which line, and what it runs, numbered in the order it runs. Step through with ← and →.</p>
       </div>
-      <div>
-        <h3>Play a flow</h3>
+      <div style="--i:3">
+        <h3><i>04</i>Play a flow</h3>
         <p>Pick a script, route or test and play its call path step by step, with the camera gliding from card to card.</p>
       </div>
-      <div>
-        <h3>Three zoom levels</h3>
+      <div style="--i:4">
+        <h3><i>05</i>Three zoom levels</h3>
         <p>Folders, files, code. Far out you see how folders depend on each other; up close you read the code.</p>
       </div>
-      <div>
-        <h3>Live and local</h3>
+      <div style="--i:5">
+        <h3><i>06</i>Live and local</h3>
         <p>New, changed and deleted files show up as you save. Runs on your machine and needs nothing else.</p>
       </div>
-      <div>
-        <h3>Peek without zooming</h3>
+      <div style="--i:6">
+        <h3><i>07</i>Peek without zooming</h3>
         <p>Rest the pointer on a card that is too small to read and its code opens at full size beside it.</p>
       </div>
-      <div>
-        <h3>Shareable stories</h3>
+      <div style="--i:7">
+        <h3><i>08</i>Shareable stories</h3>
         <p>Click cards in order to record a walkthrough. It saves as JSON in the repo, so the team can replay it.</p>
       </div>
     </div>
   </section>
 
-  <section id="start">
+  <section id="start" class="reveal">
     <h2>Get started</h2>
     <pre><span class="c"># install once</span>
 git clone https://github.com/abhinav0git/codecanvas
@@ -186,7 +298,7 @@ codecanvas build -o graph.json   <span class="c"># export the graph</span></pre>
     <p class="note">Python 3.11+. Reads Python code today. Saved positions and stories live in <code>.codecanvas/</code> inside your repo.</p>
   </section>
 
-  <section id="keys">
+  <section id="keys" class="reveal">
     <h2>Shortcuts</h2>
     <table>
       <tr><td>Search</td><td><kbd>⌘</kbd> <kbd>K</kbd></td></tr>
@@ -199,7 +311,43 @@ codecanvas build -o graph.json   <span class="c"># export the graph</span></pre>
     </table>
   </section>
 
-  <footer>codecanvas · a live map of your codebase</footer>
+  <footer><span>codecanvas · a live map of your codebase</span><a href="https://github.com/abhinav0git/codecanvas">GitHub</a></footer>
 </main>
+<script>
+  // Sections fade in once as they enter the viewport; without JS everything is simply visible.
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -12% 0px" });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+  // Feature tabs swap the screenshot; arrow keys move between tabs.
+  const tabs = [...document.querySelectorAll(".tab")];
+  const shots = [...document.querySelectorAll(".shots img")];
+  const pick = (i) => {
+    tabs.forEach((t, j) => { t.setAttribute("aria-selected", String(i === j)); t.tabIndex = i === j ? 0 : -1; });
+    shots.forEach((img, j) => img.classList.toggle("on", i === j));
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(i));
+    t.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return;
+      const n = (i + d + tabs.length) % tabs.length;
+      pick(n); tabs[n].focus();
+    });
+  });
+  pick(0);
+
+  // Copy the command; the label swaps to "Copied" and back.
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    let t;
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(btn.dataset.copy); } catch { return; }
+      btn.classList.add("copied");
+      clearTimeout(t);
+      t = setTimeout(() => btn.classList.remove("copied"), 1600);
+    });
+  });
+</script>
 </body>
 </html>
