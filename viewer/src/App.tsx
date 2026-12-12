@@ -31,6 +31,8 @@ import { LineLayer, type Line } from "./edges";
 import { folderRects, folderTree } from "./foldermap";
 import { DIR, FOLDER_ZOOM, filesUnder, folderBundles, groupAround, groupDeps, levelPath } from "./levels";
 import { FolderPanel } from "./GroupPanel";
+import { flyTo } from "./fly";
+import { ViewMenu } from "./viewmenu";
 import { folderMap } from "./foldermap";
 import { arrangeByConnections, computeHubs, hubUses } from "./graphmodel";
 import { CODE_ZOOM, FolderLabels, nodeTypes, OVERVIEW_ZOOM, type FolderLabel } from "./nodes";
@@ -314,14 +316,9 @@ function Canvas() {
       const zoom = Math.min(1.1, viewW / w, viewH / Math.min(h, 900));
       const cx = x + w / 2 + panelW / 2 / zoom;
       const cy = (docked ? y + Math.min(h, viewH / zoom) / 2 : y + h / 2) + dockH / 2 / zoom;
-      // a long glide would mount every card it passes over; far jumps are instant instead
-      const vp = rf.getViewport();
-      const fromX = (window.innerWidth / 2 - vp.x) / vp.zoom;
-      const fromY = (window.innerHeight / 2 - vp.y) / vp.zoom;
-      const screens = Math.hypot(cx - fromX, cy - fromY) * Math.min(vp.zoom, zoom) / window.innerWidth;
-      const duration = screens > 2 ? 0 : 320;
+      // fly: pull back, glide and come in, never a cut; cards along the way stay unmounted until it lands
+      const duration = flyTo(rf, { cx, cy, zoom });
       flyingUntil.current = performance.now() + duration + 30;
-      rf.setCenter(cx, cy, { zoom, duration });
     },
     [rf],
   );
@@ -1034,7 +1031,7 @@ function Canvas() {
   const [storyLines, setStoryLines] = useState<Line[]>([]);
   useEffect(() => {
     setStoryLines([]);
-    if (!story || !graph || !geo || !routing || overview) return;
+    if (!story || !graph || !geo || !routing) return;
     const out: Line[] = [];
     for (const st of story.steps) {
       if (!st.from) continue;
@@ -1050,15 +1047,29 @@ function Canvas() {
         resolution: "exact" as const,
       };
       const d = fa === fb ? localPath(e, geo, routing.routers) : throughPath(e, geo, routing.routers, routing.trunks);
-      if (d) out.push({ id: `story|${st.from}|${st.id}`, d, frames: [fa, fb], className: "e-calls hl dir-out story", marker: "out" });
+      if (d) out.push({ id: `story|${st.from}|${st.id}`, d, frames: [fa, fb], className: "e-calls hl dir-out story", marker: "out", width: 2.5 });
     }
     setStoryLines(out);
-  }, [story, graph, geo, routing, routingDone, overview, idx]);
+  }, [story, graph, geo, routing, routingDone, idx]);
   const storyIds = useMemo(() => new Set(story?.steps.map((x) => x.id) ?? []), [story]);
+  /** Zoomed out while a story plays: only its files and links are drawn, the rest of the map steps back. */
+  const storyFar = !!story && overview;
+  const storyFiles = useMemo<Line[]>(() => {
+    if (!storyFar || !story || !geo) return [];
+    const frames = new Set<string>();
+    for (const st of story.steps) {
+      const f = geo.frameOf.get(st.id);
+      if (f) frames.add(f);
+    }
+    return [...frames].flatMap((f) => {
+      const r = geo.abs.get(f);
+      return r ? [{ id: `story-file|${f}`, d: `M${r.x},${r.y} h${r.w} v${r.h} h${-r.w} Z`, frames: [f], className: "story-file", width: 2 }] : [];
+    });
+  }, [storyFar, story, geo]);
 
   /** Numbers on cards: steps of the playing story, or the order the selected function runs things. */
   const badges = useMemo<Badge[]>(() => {
-    if (!geo || overview) return [];
+    if (!geo || (overview && !story)) return [];
     const out: Badge[] = [];
     const cur = trace ? trace.trail[trace.at] : selected;
     if (story) {
@@ -1222,7 +1233,7 @@ function Canvas() {
     }
     return [...out, ...hl, ...storyLines, ...focusLines];
   }, [baseLines, focusLines, storyLines, focus, dragging, byId, shown]);
-  const drawn = levelLines ?? lines;
+  const drawn = storyFar ? [...storyFiles, ...storyLines] : levelLines ?? lines;
 
   // mark where the focused item is used inside every connected card ----------------------------------
   useEffect(() => {
@@ -1324,7 +1335,30 @@ function Canvas() {
 
   useEffect(() => setActive(0), [query]);
 
-  const fit = useCallback(() => fitAll(300), [fitAll]);
+  /** Fit: the whole repo, or while a story plays, just its files in the room above the dock. */
+  const fit = useCallback(() => {
+    if (!story || !geo) return fitAll(300);
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const st of story.steps) {
+      const f = geo.frameOf.get(st.id);
+      const r = f ? geo.abs.get(f) : undefined;
+      if (!r) continue;
+      x0 = Math.min(x0, r.x);
+      y0 = Math.min(y0, r.y);
+      x1 = Math.max(x1, r.x + r.w);
+      y1 = Math.max(y1, r.y + r.h);
+    }
+    if (!Number.isFinite(x0)) return fitAll(300);
+    const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const W = pane?.width ?? innerWidth;
+    const H = (pane?.height ?? innerHeight) - (trace ? dockHeight() : 0);
+    const zoom = Math.max(0.01, Math.min(1, ((W - 80) * 0.95) / (x1 - x0), ((H - 80) * 0.9) / (y1 - y0)));
+    const duration = flyTo(rf, { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + (trace ? dockHeight() / 2 / zoom : 0), zoom });
+    flyingUntil.current = performance.now() + duration + 30;
+  }, [fitAll, story, geo, trace, rf]);
   const moveTraceRef = useRef(moveTrace);
   moveTraceRef.current = moveTrace;
   const openTraceRef = useRef(openTrace);
@@ -1436,7 +1470,7 @@ function Canvas() {
 
   return (
     <div
-      className={`app${focus ? " has-focus" : ""}${levelLines ? " folder-level" : ""}${levelLines && levelAnchor ? " level-focus" : ""}${overview ? " overview" : ""}${outline ? " outline" : ""}`}
+      className={`app${focus ? " has-focus" : ""}${levelLines && !storyFar ? " folder-level" : ""}${storyFar ? " story-far" : ""}${levelLines && levelAnchor ? " level-focus" : ""}${overview ? " overview" : ""}${outline ? " outline" : ""}`}
       style={{ "--inv-zoom": invZoom } as React.CSSProperties}
     >
       <header className="toolbar">
@@ -1554,9 +1588,7 @@ function Canvas() {
           >
             Peek
           </button>
-          <button className="btn fit-btn" onClick={fit} title="Zoom to fit everything (⇧1)">
-            Fit
-          </button>
+          <ViewMenu onFit={fit} onRelayout={() => relayout()} fitLabel={story ? "Fit the flow" : "Fit everything"} />
           <select
             className="btn arrange"
             value={mode}
@@ -1571,9 +1603,6 @@ function Canvas() {
             <option value="connections">{narrow ? "Connections" : "Arrange: connections"}</option>
             <option value="folders">{narrow ? "Folders" : "Arrange: folders"}</option>
           </select>
-          <button className="btn" onClick={() => relayout()} title="Re-arrange all frames">
-            Re-layout
-          </button>
         </div>
       </header>
       <div className="stage">
