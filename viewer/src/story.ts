@@ -72,7 +72,7 @@ export function buildFlow(entry: string, idx: EdgeIndex, byId: Map<string, GNode
 }
 
 /** Where things start: CLI mains, `if __name__ == "__main__"` blocks, routes and handlers, tests. */
-export type Entry = { id: string; label: string; file: string; group: "main" | "route" | "test"; steps: number };
+export type Entry = { id: string; label: string; file: string; group: "main" | "route" | "test"; steps: number; line: number };
 
 /** A flow needs more steps than this to be listed: shorter ones are read faster on the card itself. */
 export const FLOW_MIN_STEPS = 3;
@@ -90,8 +90,9 @@ export function entryPoints(nodes: GNode[], idx: EdgeIndex, byId: Map<string, GN
     const steps = buildFlow(n.id, idx, byId, hubs).length;
     if (steps <= FLOW_MIN_STEPS) continue;
     const label = n.kind === "main" ? `${n.file.split("/").pop()} (__main__)` : n.qualname;
-    out.push({ id: n.id, label, file: n.file, group, steps });
+    out.push({ id: n.id, label, file: n.file, group, steps, line: n.line });
   }
   const rank = { main: 0, route: 1, test: 2 };
-  return out.sort((a, b) => rank[a.group] - rank[b.group] || a.file.localeCompare(b.file) || a.label.localeCompare(b.label));
+  // by file, then in the order they appear in that file
+  return out.sort((a, b) => rank[a.group] - rank[b.group] || a.file.localeCompare(b.file) || a.line - b.line);
 }

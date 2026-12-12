@@ -344,8 +344,15 @@ button {
   white-space: nowrap;
   transition: transform 140ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
 }
+/* our own chevron: the native one sits flush against the right edge */
 .arrange {
-  padding-right: 8px;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
 }
 .btn:active,
 .icon-btn:active,
@@ -1638,10 +1645,6 @@ mark.use {
     gap: 8px;
     padding: 0 8px 0 12px;
   }
-  /* the zoom controls in the corner carry a fit button, and ⇧1 still works */
-  .fit-btn {
-    display: none;
-  }
 }
 @media (max-width: 640px) {
   .legend {
@@ -2264,4 +2267,118 @@ mark.use {
 }
 .app.folder-level .react-flow__edge.level.dir-out path.react-flow__edge-path {
   stroke: var(--e-out);
+}
+/* a story playing, zoomed out: only its files and links stand out */
+.app.story-far .tile-layer,
+.app.story-far .react-flow__node-file,
+.app.story-far .folder-label {
+  opacity: 0.25;
+}
+.react-flow__edge.story-file path.react-flow__edge-path {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+  stroke-opacity: 0.9;
+}
+.app.overview .react-flow__edge.story path.react-flow__edge-path {
+  stroke-opacity: 1;
+  marker-end: none;
+}
+/* Fit with its menu (Re-layout) */
+.view-menu {
+  position: relative;
+}
+.split {
+  display: inline-flex;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.split.on {
+  border-color: var(--accent);
+}
+.split button {
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 500 13px/1 var(--font);
+  cursor: pointer;
+}
+.split button:hover {
+  background: var(--surface-2);
+}
+.split-main {
+  padding: 0 12px;
+}
+.split-arrow {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  border-left: 1px solid var(--line) !important;
+}
+.split-arrow svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.view-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 230px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  animation: peek-in 120ms var(--ease-out);
+}
+.view-pop button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: 13px/1.2 var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.view-pop button:hover {
+  background: var(--surface-2);
+}
+.view-pop kbd,
+.view-hint {
+  color: var(--muted);
+  font: 11.5px/1 var(--font);
+}
+.flows-filehead {
+  padding: 8px 12px 2px;
+  color: var(--muted);
+  font: 11.5px/1.3 var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flows-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.flows-sort > span {
+  margin-right: 4px;
 }

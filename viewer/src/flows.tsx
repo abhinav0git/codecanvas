@@ -26,6 +26,12 @@ export function FlowsMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  /** folder: grouped by file in folder order, then source order; steps: longest flows first. */
+  const [sort, setSort] = useState<"folder" | "steps">(() => (localStorage.getItem("cc.flowSort") === "steps" ? "steps" : "folder"));
+  const pickSort = (v: "folder" | "steps") => {
+    setSort(v);
+    localStorage.setItem("cc.flowSort", v);
+  };
   const [confirming, setConfirming] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -43,8 +49,10 @@ export function FlowsMenu({
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w));
-    return entries.filter((e) => hit(`${e.label} ${e.file}`)).slice(0, 300);
-  }, [entries, q]);
+    const list = entries.filter((e) => hit(`${e.label} ${e.file}`));
+    if (sort === "steps") list.sort((a, b) => b.steps - a.steps || a.file.localeCompare(b.file) || a.line - b.line);
+    return list.slice(0, 300);
+  }, [entries, q, sort]);
   const groups = (["main", "route", "test"] as const).map((g) => [g, shown.filter((e) => e.group === g)] as const).filter(([, l]) => l.length);
   const savedShown = stories.filter((s) => !q || s.title.toLowerCase().includes(q.toLowerCase()));
 
@@ -56,6 +64,14 @@ export function FlowsMenu({
       {open && (
         <div className="flows-menu" role="dialog" aria-label="Flows">
           <input autoFocus placeholder="Find an entry point or story" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flows-sort" role="group" aria-label="Sort flows">
+            <span>Sort</span>
+            {(["folder", "steps"] as const).map((v) => (
+              <button key={v} className={`level-btn${sort === v ? " on" : ""}`} aria-pressed={sort === v} onClick={() => pickSort(v)}>
+                {v === "folder" ? "By folder" : "Most steps"}
+              </button>
+            ))}
+          </div>
           <div className="flows-scroll">
             <button
               className="flows-record"
@@ -104,19 +120,22 @@ export function FlowsMenu({
                 <h5>
                   {GROUP_NAME[g]} <span className="count">{list.length}</span>
                 </h5>
-                {list.map((e) => (
-                  <div key={e.id} className="flows-item">
-                    <button
-                      onClick={() => {
-                        onPlay(e.id);
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="flows-name">{e.label}</span>
-                      <span className="flows-file">
-                        {e.file} · {e.steps} steps
-                      </span>
-                    </button>
+                {list.map((e, i) => (
+                  <div key={e.id}>
+                    {sort === "folder" && (i === 0 || list[i - 1].file !== e.file) && <div className="flows-filehead">{e.file}</div>}
+                    <div className="flows-item">
+                      <button
+                        onClick={() => {
+                          onPlay(e.id);
+                          setOpen(false);
+                        }}
+                      >
+                        <span className="flows-name">{e.label}</span>
+                        <span className="flows-file">
+                          {sort === "folder" ? `line ${e.line}` : e.file} · {e.steps} steps
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </section>
