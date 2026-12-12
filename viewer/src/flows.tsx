@@ -3,10 +3,6 @@ import type { Entry, Story } from "./story";
 
 const GROUP_NAME: Record<Entry["group"], string> = { main: "Scripts and mains", route: "Routes and handlers", test: "Tests" };
 
-/**
- * The Flows menu: every place a run starts (mains, routes, tests) and the stories saved in the repo. Picking one
- * plays it as a numbered path on the canvas.
- */
 export function FlowsMenu({
   entries,
   stories,
@@ -26,7 +22,6 @@ export function FlowsMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  /** folder: grouped by file in folder order, then source order; steps: longest flows first. */
   const [sort, setSort] = useState<"folder" | "steps">(() => (localStorage.getItem("cc.flowSort") === "steps" ? "steps" : "folder"));
   const pickSort = (v: "folder" | "steps") => {
     setSort(v);

@@ -1,24 +1,11 @@
 import type { GEdge, GNode, Rect, XY } from "./types";
 
-/**
- * Folder map: the repo laid out like its file tree, so a file is always found inside its folder.
- *
- * - every folder is a labelled box holding its files and subfolders
- * - inside a folder, things that call come before (left/top of) the things they call, so following a call
- *   usually means moving right or down to a neighbour
- * - boxes are packed tightly (skyline packing) into a block about the shape of a screen
- */
-
 type Size = { w: number; h: number };
 type Item = { id: string; w: number; h: number; folder?: string };
 
-/** Gap between files and boxes inside a folder: room for routed lines to pass. */
 const GAP = 72;
-/** Padding inside a folder box. */
 export const FOLDER_PAD = 40;
-/** Folder label strip at the top of a folder box. */
 export const FOLDER_HEAD = 72;
-/** Shape the packed blocks aim for (width / height); a little wider than tall, like a screen. */
 const ASPECT = 1.6;
 
 const AFFINITY: Record<string, number> = { calls: 1, instantiates: 1, inherits: 1, references: 0.3, decorated_by: 0.3, imports: 0.2 };
@@ -28,20 +15,14 @@ export function dirOf(path: string): string {
   return i < 0 ? "" : path.slice(0, i);
 }
 
-/** Folder tree with single-child chains merged ("app" holding only "app/api" becomes one box "app/api"). */
 export type FolderTree = {
-  /** folder id ("" for the repo root) -> child folder ids */
   folders: Map<string, string[]>;
-  /** folder id -> file module ids directly inside */
   files: Map<string, string[]>;
-  /** module id -> the folder box it is drawn in */
   folderOf: Map<string, string>;
-  /** folder id -> parent folder id */
   parent: Map<string, string>;
 };
 
 export function folderTree(modules: string[], pathOf: Map<string, string>): FolderTree {
-  // raw tree from every path prefix
   const rawFiles = new Map<string, string[]>();
   const rawKids = new Map<string, Set<string>>();
   const ensure = (d: string) => {
@@ -61,7 +42,6 @@ export function folderTree(modules: string[], pathOf: Map<string, string>): Fold
       d = up;
     }
   }
-  // merge chains: a folder with no files and exactly one subfolder is replaced by that subfolder
   const folders = new Map<string, string[]>();
   const files = new Map<string, string[]>();
   const parent = new Map<string, string>();
@@ -83,7 +63,6 @@ export function folderTree(modules: string[], pathOf: Map<string, string>): Fold
   };
   walk(collapse(""));
   if (collapse("") !== "") {
-    // the whole repo sits in one folder: keep a root that holds it
     folders.set("", [collapse("")]);
     files.set("", []);
     parent.set(collapse(""), "");
@@ -91,7 +70,6 @@ export function folderTree(modules: string[], pathOf: Map<string, string>): Fold
   return { folders, files, folderOf, parent };
 }
 
-/** Longest-path ranks along the dominant direction of each link (cycles broken by fewest incoming links). */
 function ranks(ids: string[], w: Map<string, Map<string, number>>): Map<string, number> {
   const set = new Set(ids);
   const succ = new Map(ids.map((id) => [id, [] as string[]]));
@@ -126,12 +104,7 @@ function ranks(ids: string[], w: Map<string, Map<string, number>>): Map<string, 
   return rank;
 }
 
-/**
- * Skyline (bottom-left) packing at a fixed width, in the given order: each box goes where it sits highest,
- * leftmost on ties. Keeps the order readable (left to right, top to bottom) while filling gaps under short boxes.
- */
 function skyline(items: Item[], width: number): { pos: Map<string, XY>; w: number; h: number } {
-  // skyline as sorted segments [x, y, w]
   let sky: [number, number, number][] = [[0, 0, width]];
   const pos = new Map<string, XY>();
   let usedW = 0;
@@ -142,7 +115,6 @@ function skyline(items: Item[], width: number): { pos: Map<string, XY>; w: numbe
     for (let i = 0; i < sky.length; i++) {
       const x = sky[i][0];
       if (x + it.w > width && x > 0) break;
-      // highest skyline under [x, x + w)
       let y = 0;
       let reach = 0;
       for (let j = i; j < sky.length && reach < w; j++) {
@@ -155,7 +127,6 @@ function skyline(items: Item[], width: number): { pos: Map<string, XY>; w: numbe
     pos.set(it.id, { x, y });
     usedW = Math.max(usedW, x + it.w);
     usedH = Math.max(usedH, y + it.h);
-    // raise the skyline over [x, x + w)
     const top = y + it.h + GAP;
     const next: [number, number, number][] = [];
     for (const [sx, sy, sw] of sky) {
@@ -168,7 +139,6 @@ function skyline(items: Item[], width: number): { pos: Map<string, XY>; w: numbe
     }
     next.push([x, top, w]);
     next.sort((a, b) => a[0] - b[0]);
-    // merge neighbours at the same height
     sky = [];
     for (const s of next) {
       const last = sky[sky.length - 1];
@@ -179,7 +149,6 @@ function skyline(items: Item[], width: number): { pos: Map<string, XY>; w: numbe
   return { pos, w: usedW, h: usedH };
 }
 
-/** Packs items at a few widths and keeps the most compact block near the target shape. */
 function pack(items: Item[], aspect: number, shapeWeight: number): { pos: Map<string, XY>; w: number; h: number } {
   if (!items.length) return { pos: new Map(), w: 0, h: 0 };
   const area = items.reduce((s, it) => s + (it.w + GAP) * (it.h + GAP), 0);
@@ -189,7 +158,6 @@ function pack(items: Item[], aspect: number, shapeWeight: number): { pos: Map<st
   for (let f = 0.55; f <= 2.2; f *= 1.08) {
     const width = Math.max(widest, Math.sqrt(area * aspect) * f);
     const r = skyline(items, width);
-    // compact first, then close to the wanted shape
     const shape = Math.abs(Math.log(r.w / Math.max(1, r.h) / aspect));
     const score = r.w * r.h * (1 + shapeWeight * shape);
     if (score < bestScore) {
@@ -201,18 +169,15 @@ function pack(items: Item[], aspect: number, shapeWeight: number): { pos: Map<st
 }
 
 export type FolderMap = {
-  /** top-left of every file frame */
   frames: Map<string, XY>;
   tree: FolderTree;
 };
 
-/** Lays out every file frame inside nested folder boxes. */
 export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>, nodes: GNode[], edges: GEdge[]): FolderMap {
   const modules = [...sizes.keys()];
   const tree = folderTree(modules, pathOf);
   const moduleOf = new Map(nodes.filter((n) => n.kind !== "missing").map((n) => [n.id, n.module]));
 
-  // file -> file affinity, lifted to whichever siblings contain each end
   const fileW = new Map<string, Map<string, number>>();
   for (const e of edges) {
     const a = moduleOf.get(e.source);
@@ -221,7 +186,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
     const m = fileW.get(a) ?? fileW.set(a, new Map()).get(a)!;
     m.set(b, (m.get(b) ?? 0) + (AFFINITY[e.kind] ?? 0.3));
   }
-  /** the child of `folder` (a file or a subfolder) that contains module m, or null */
   const childOf = (m: string, folder: string): string | null => {
     let f = tree.folderOf.get(m);
     if (f === folder) return m;
@@ -233,8 +197,8 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
     return null;
   };
 
-  const rel = new Map<string, XY>(); // item id -> position inside its parent folder's content box
-  const boxSize = new Map<string, Size>(); // "dir:x" -> size of the folder box
+  const rel = new Map<string, XY>();
+  const boxSize = new Map<string, Size>();
   const layFolder = (dir: string, aspect: number): Size => {
     const items: Item[] = [];
     for (const sub of tree.folders.get(dir) ?? []) {
@@ -242,7 +206,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
       items.push({ id: `dir:${sub}`, ...s, folder: sub });
     }
     for (const m of tree.files.get(dir) ?? []) items.push({ id: m, ...sizes.get(m)! });
-    // order: callers first; within a level bigger boxes first, then by name
     const ids = items.map((it) => it.id);
     const local = new Map<string, Map<string, number>>();
     for (const [a, m] of fileW) {
@@ -257,7 +220,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
     }
     const rank = ranks(ids, local);
     const label = (id: string) => (id.startsWith("dir:") ? id.slice(4) : pathOf.get(id) ?? id);
-    // much smaller boxes go after the big ones so they fill gaps instead of pushing a big box down
     const largest = Math.max(...items.map((it) => it.w * it.h));
     const small = (it: Item) => (it.w * it.h * 10 < largest ? 1 : 0);
     const big = (it: Item) => Math.round(Math.log2(it.w * it.h));
@@ -265,7 +227,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
       (a, b) =>
         small(a) - small(b) || rank.get(a.id)! - rank.get(b.id)! || big(b) - big(a) || label(a.id).localeCompare(label(b.id)),
     );
-    // the repo as a whole should fit a screen; folders inside may take whatever shape packs tightest
     const packed = pack(items, aspect, dir === "" ? 0.8 : 0.25);
     for (const [id, p] of packed.pos) rel.set(id, p);
     const size = dir === "" ? { w: packed.w, h: packed.h } : { w: packed.w + 2 * FOLDER_PAD, h: packed.h + FOLDER_HEAD + FOLDER_PAD };
@@ -274,7 +235,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
   };
   layFolder("", ASPECT);
 
-  // absolute positions, top-down
   const frames = new Map<string, XY>();
   const place = (dir: string, ox: number, oy: number) => {
     const cx = dir === "" ? ox : ox + FOLDER_PAD;
@@ -292,10 +252,6 @@ export function folderMap(sizes: Map<string, Size>, pathOf: Map<string, string>,
   return { frames, tree };
 }
 
-/**
- * Folder boxes around wherever the files are now (they follow dragged files), innermost last so they draw on top.
- * The root is not drawn.
- */
 export function folderRects(tree: FolderTree, rects: Map<string, Rect>): { id: string; rect: Rect; depth: number }[] {
   const out: { id: string; rect: Rect; depth: number }[] = [];
   const walk = (dir: string, depth: number): Rect | null => {

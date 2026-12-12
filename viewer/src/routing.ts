@@ -7,13 +7,9 @@ const CLASS_HEADER = 42;
 const PORT_MARGIN = 28;
 
 export type Geometry = {
-  /** absolute rect of every card, class and file frame */
   abs: Map<string, Rect>;
-  /** file frame id for every node drawn on the canvas */
   frameOf: Map<string, string>;
-  /** ids of class nodes */
   classes: Set<string>;
-  /** header height (class line + body code) of each class frame */
   classHead: Map<string, number>;
 };
 
@@ -26,16 +22,13 @@ export type Trunk = {
   edges: GEdge[];
   pa: Port;
   pb: Port;
-  /** routed path around other frames */
   d: string;
 };
 
-/** Clearance kept between bundles and frames. */
 const FRAME_CLEAR = 18;
 
 const OPPOSITE: Record<Side, Side> = { l: "r", r: "l", t: "b", b: "t" };
 
-/** Absolute rects for frames, classes and cards from frame positions plus each item's offset in its container. */
 export function geometry(nodes: GNode[], layout: FrameLayout, positions: Map<string, XY>): Geometry {
   const abs = new Map<string, Rect>();
   const frameOf = new Map<string, string>();
@@ -73,16 +66,10 @@ function centre(r: Rect): Pt {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
 
-/**
- * Sides for a line from frame A to frame B. Direction is fixed, like a wiring diagram: lines always leave the
- * caller on its right edge and arrive at the callee on its left edge, so "left = callers, right = what it uses"
- * holds everywhere, whatever the layout.
- */
 function facingSides(_a: Rect, _b: Rect): [Side, Side] {
   return ["r", "l"];
 }
 
-/** Spreads ports evenly along one frame side, ordered by where their partner frame sits. */
 function placePorts(frame: Rect, side: Side, partners: { key: string; at: number }[]): Map<string, Pt> {
   const out = new Map<string, Pt>();
   const sorted = partners.slice().sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
@@ -100,7 +87,6 @@ function placePorts(frame: Rect, side: Side, partners: { key: string; at: number
   return out;
 }
 
-/** Groups cross-file edges into one bundle per (source file, target file) and places their ports. */
 export function buildTrunks(edges: GEdge[], geo: Geometry, route = true): Map<string, Trunk> {
   const groups = new Map<string, { from: string; to: string; edges: GEdge[] }>();
   for (const e of edges) {
@@ -150,7 +136,6 @@ export function buildTrunks(edges: GEdge[], geo: Geometry, route = true): Map<st
   return trunks;
 }
 
-/** Canvas-wide router with every file frame as an obstacle, aware of the given ports. */
 export function canvasRouter(geo: Geometry, ports: Port[]): FrameRouter {
   const frames: Rect[] = [];
   let minX = Infinity;
@@ -178,7 +163,6 @@ export function canvasRouter(geo: Geometry, ports: Port[]): FrameRouter {
   return new FrameRouter(bounds, frames, xs, ys, { clear: FRAME_CLEAR, centres: false, greed: 1.2 });
 }
 
-/** Routes every bundle around the frames in between (right angles, rounded corners, nudged lanes). */
 function routeTrunks(trunks: Map<string, Trunk>, geo: Geometry) {
   const all = [...trunks.values()];
   if (!all.length) return;
@@ -189,7 +173,6 @@ function routeTrunks(trunks: Map<string, Trunk>, geo: Geometry) {
   }
 }
 
-/** Builds and caches one orthogonal router per frame, aware of that frame's ports. */
 export class Routers {
   private cache = new Map<string, FrameRouter>();
   private portsByFrame = new Map<string, Port[]>();
@@ -212,12 +195,10 @@ export class Routers {
     this.portsByFrame.get(frame)!.push(port);
   }
 
-  /** Router for a frame; extra ports force a fresh, uncached router that also knows those points. */
   get(frame: string, extra: Port[] = []): FrameRouter {
     if (!extra.length && this.cache.has(frame)) return this.cache.get(frame)!;
     const f = this.geo.abs.get(frame)!;
     const obstacles: Rect[] = [{ x: f.x, y: f.y, w: f.w, h: FILE_HEADER }];
-    // lines just inside the frame edge, so ports added later can be snapped onto the grid
     const xs: number[] = [f.x + CLEAR, f.x + f.w - CLEAR];
     const ys: number[] = [f.y + f.h - CLEAR];
     for (const id of this.members.get(frame) ?? []) {
@@ -241,7 +222,6 @@ export class Routers {
   }
 }
 
-/** Sides for a line between two items in the same frame: out on the right, in on the left, as across files. */
 function localSides(_s: Rect, _t: Rect): [Side, Side] {
   return ["r", "l"];
 }
@@ -250,17 +230,11 @@ function contains(outer: Rect, inner: Rect): boolean {
   return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
 }
 
-/** Orthogonal path for a same-file edge, or null when it cannot be drawn sensibly (e.g. a member pointing at its own class). */
-/**
- * Moves a routed line's start from the middle of the card's side to the row `rowY` that uses the target: a short
- * stub out of that row joins the routed path in the card's clearance gap, so the line touches the exact code line.
- */
 function fromRow(pts: Pt[], side: Side, rowY: number | undefined): Pt[] {
   if (rowY === undefined || (side !== "l" && side !== "r") || pts.length < 2) return pts;
   return [{ x: pts[0].x, y: rowY }, { x: pts[1].x, y: rowY }, ...pts.slice(1)];
 }
 
-/** `rowY`: the y of the source card's row that uses the target, when known (see cardRowY). */
 export function localPath(e: GEdge, geo: Geometry, routers: Routers, rowY?: number): string | null {
   const s = geo.abs.get(e.source);
   const t = geo.abs.get(e.target);
@@ -272,7 +246,6 @@ export function localPath(e: GEdge, geo: Geometry, routers: Routers, rowY?: numb
   return roundedPath(fromRow(nudge(pts, laneOffset(e.target, 2)), sa, rowY));
 }
 
-/** A port on a frame side, level with the card it serves, moved onto a grid line the frame's router already has. */
 function snapPort(router: FrameRouter, frame: Rect, side: Side, card: Rect): Pt {
   if (side === "l" || side === "r") {
     const want = card.y + card.h / 2;
@@ -284,7 +257,6 @@ function snapPort(router: FrameRouter, frame: Rect, side: Side, card: Rect): Pt 
   return { x, y: side === "t" ? frame.y : frame.y + frame.h };
 }
 
-/** Full path for one cross-file edge: card -> own frame port, bundle curve, target frame port -> card. */
 export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: Map<string, Trunk>, rowY?: number): string | null {
   const fa = geo.frameOf.get(e.source);
   const fb = geo.frameOf.get(e.target);
@@ -298,7 +270,6 @@ export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: M
     pa = trunk.pa;
     pb = trunk.pb;
   } else {
-    // no bundle for this pair (e.g. a hidden kind): snap one-off ports onto each frame's existing grid
     const [sa, sb] = facingSides(A, B);
     pa = { pt: snapPort(routers.get(fa), A, sa, geo.abs.get(e.source)!), side: sa };
     pb = { pt: snapPort(routers.get(fb), B, sb, geo.abs.get(e.target)!), side: sb };
@@ -318,10 +289,6 @@ export function throughPath(e: GEdge, geo: Geometry, routers: Routers, trunks: M
   return parts.join(" ");
 }
 
-/**
- * Routes lines in small time slices so the page never blocks: bundles first, then the lines inside
- * frames, frames on screen before the rest. Paths become available in `trunks[].d` and `local`.
- */
 export class RouteStore {
   readonly trunks: Map<string, Trunk>;
   readonly routers: Routers;
@@ -347,7 +314,6 @@ export class RouteStore {
     this.order = [...this.byFrame.keys()];
   }
 
-  /** Moves these frames to the front of the queue (e.g. the ones on screen). */
   prioritise(frames: Iterable<string>) {
     const first = new Set([...frames].filter((f) => this.byFrame.has(f)));
     this.order = [...first, ...this.order.filter((f) => !first.has(f))];
@@ -357,7 +323,6 @@ export class RouteStore {
     return !this.pendingTrunks.length && this.order.every((f) => (this.cursor.get(f) ?? 0) >= this.byFrame.get(f)!.length);
   }
 
-  /** Does routing work until the given time (performance.now()); returns whether work remains. */
   work(until: number): boolean {
     if (this.pendingTrunks.length) {
       if (!this.canvas) this.canvas = canvasRouter(this.geo, [...this.trunks.values()].flatMap((t) => [t.pa, t.pb]));

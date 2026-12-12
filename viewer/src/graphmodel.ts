@@ -1,6 +1,5 @@
 import type { GEdge, GNode, XY } from "./types";
 
-/** Edge kinds that say how strongly two files belong together, and how much each one counts. */
 const AFFINITY: Record<string, number> = {
   calls: 1,
   instantiates: 1,
@@ -13,7 +12,6 @@ const AFFINITY: Record<string, number> = {
 const HUB_QUANTILE = 0.97;
 const HUB_MIN_INCOMING = 12;
 
-/** Targets with an unusually high number of incoming connections (shared helpers, db getters, collection names). */
 export function computeHubs(nodes: GNode[], edges: GEdge[]): Map<string, number> {
   const incoming = new Map<string, number>();
   for (const e of edges) {
@@ -33,7 +31,6 @@ export function computeHubs(nodes: GNode[], edges: GEdge[]): Map<string, number>
   return hubs;
 }
 
-/** Weighted, directed file-to-file affinity (hub targets excluded so they do not glue everything together). */
 export function fileAffinity(nodes: GNode[], edges: GEdge[], hubs: Map<string, number>): Map<string, Map<string, number>> {
   const fileOf = new Map(nodes.filter((n) => n.kind !== "missing").map((n) => [n.id, n.module]));
   const out = new Map<string, Map<string, number>>();
@@ -49,7 +46,6 @@ export function fileAffinity(nodes: GNode[], edges: GEdge[], hubs: Map<string, n
   return out;
 }
 
-/** Undirected copy of a directed weight map, restricted to the given ids. */
 function undirected(directed: Map<string, Map<string, number>>, ids: Set<string>): Map<string, Map<string, number>> {
   const g = new Map<string, Map<string, number>>();
   for (const id of ids) g.set(id, new Map());
@@ -64,11 +60,9 @@ function undirected(directed: Map<string, Map<string, number>>, ids: Set<string>
   return g;
 }
 
-/** Louvain community detection; deterministic because nodes are visited in sorted order. */
 export function louvain(graph: Map<string, Map<string, number>>): Map<string, number> {
   let ids = [...graph.keys()].sort();
   let adj = graph;
-  // member[i] = original ids folded into aggregated node i
   let members = new Map(ids.map((id) => [id, [id]]));
   for (let level = 0; level < 10; level++) {
     const degree = new Map<string, number>();
@@ -80,7 +74,7 @@ export function louvain(graph: Map<string, Map<string, number>>): Map<string, nu
       total += d;
     }
     if (total === 0) break;
-    const m2 = total; // sum of degrees = 2m
+    const m2 = total;
     const comm = new Map(ids.map((id) => [id, id]));
     const tot = new Map(ids.map((id) => [id, degree.get(id)!]));
     let moved = true;
@@ -115,7 +109,6 @@ export function louvain(graph: Map<string, Map<string, number>>): Map<string, nu
       }
     }
     if (!anyMove) break;
-    // aggregate communities into single nodes
     const nextMembers = new Map<string, string[]>();
     for (const id of ids) {
       const c = comm.get(id)!;
@@ -141,7 +134,6 @@ export function louvain(graph: Map<string, Map<string, number>>): Map<string, nu
   return out;
 }
 
-/** Longest-path layers along the dominant direction of each link; cycles broken by fewest incoming links. */
 function layers(ids: string[], directed: Map<string, Map<string, number>>): Map<string, number> {
   const set = new Set(ids);
   const succ = new Map(ids.map((id) => [id, [] as string[]]));
@@ -185,7 +177,6 @@ const FRAME_GAP_Y = 48;
 const ISLAND_GAP = 280;
 const MAX_COLUMN_H = 2600;
 
-/** Lays out one group of files in caller -> callee columns, ordering each column by its neighbours. */
 function islandBlock(ids: string[], sizes: Map<string, Size>, directed: Map<string, Map<string, number>>): Block {
   const rank = layers(ids, directed);
   const columns = new Map<number, string[]>();
@@ -202,11 +193,9 @@ function islandBlock(ids: string[], sizes: Map<string, Size>, directed: Map<stri
     for (const [a, m] of directed) if (m.has(id)) out.push([a, m.get(id)!]);
     return out;
   };
-  // first build each column (frames stacked, ordered by neighbours), then wrap columns into bands
   const built: { ids: string[]; w: number; h: number; offsets: number[] }[] = [];
   for (const r of order) {
     const col = columns.get(r)!;
-    // barycenter of already-placed neighbours keeps connected frames level with each other
     const bary = (id: string) => {
       let s = 0;
       let wsum = 0;
@@ -219,7 +208,6 @@ function islandBlock(ids: string[], sizes: Map<string, Size>, directed: Map<stri
       return wsum ? s / wsum : Number.POSITIVE_INFINITY;
     };
     col.sort((a, b) => bary(a) - bary(b) || a.localeCompare(b));
-    // long columns split into several narrower ones
     let cur: { ids: string[]; w: number; h: number; offsets: number[] } = { ids: [], w: 0, h: 0, offsets: [] };
     for (const id of col) {
       const s = sizes.get(id)!;
@@ -257,7 +245,6 @@ function islandBlock(ids: string[], sizes: Map<string, Size>, directed: Map<stri
   return { w: maxW, h: y + bandH, rel };
 }
 
-/** Packs a list of frames into a roughly square grid block (for unconnected files and the shared lane). */
 function gridBlock(ids: string[], sizes: Map<string, Size>, maxW: number): Block {
   const rel = new Map<string, XY>();
   let x = 0;
@@ -279,7 +266,6 @@ function gridBlock(ids: string[], sizes: Map<string, Size>, maxW: number): Block
   return { w, h: y + rowH, rel };
 }
 
-/** Files that much of the repo depends on (contain a hub, or are used by many other files). */
 export function sharedFiles(
   modules: string[],
   nodes: GNode[],
@@ -293,10 +279,6 @@ export function sharedFiles(
   return new Set(modules.filter((m) => hubFiles.has(m) || (callers.get(m)?.size ?? 0) >= minCallers));
 }
 
-/**
- * Arranges file frames by connection: groups of files that mostly talk to each other become islands
- * (callers left, callees right); files everyone uses sit in a shared lane on the right; unconnected files go last.
- */
 export function arrangeByConnections(
   sizes: Map<string, Size>,
   nodes: GNode[],
@@ -322,7 +304,6 @@ export function arrangeByConnections(
   const islands = [...groups.values()].map((ids) => islandBlock(ids, sizes, directed));
   islands.sort((a, b) => b.w * b.h - a.w * a.h);
 
-  // shelf-pack islands into rows
   const area = islands.reduce((s, b) => s + (b.w + ISLAND_GAP) * (b.h + ISLAND_GAP), 0);
   const widest = islands.reduce((s, b) => Math.max(s, b.w), 0);
   const rowW = Math.max(widest, Math.sqrt(area) * 1.5);
@@ -344,10 +325,8 @@ export function arrangeByConnections(
   }
   const islandsH = y + rowH;
 
-  // shared lane to the right, as tall as the islands
   if (shared.size) {
     const ids = [...shared].sort();
-    // columns no taller than the islands
     let cx = totalW + ISLAND_GAP * 1.5;
     let cy = 0;
     let colW = 0;
@@ -366,7 +345,6 @@ export function arrangeByConnections(
     totalW = cx + colW;
   }
 
-  // unconnected files below everything
   if (lonely.length) {
     const block = gridBlock(lonely, sizes, Math.max(totalW, 3000));
     const top = islandsH + ISLAND_GAP * 1.5;
@@ -375,7 +353,6 @@ export function arrangeByConnections(
   return pos;
 }
 
-/** Ids of every node whose card should show "uses …" notes, mapped to the hub names it uses. */
 export function hubUses(edges: GEdge[], hubs: Map<string, number>, byId: Map<string, GNode>): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const e of edges) {

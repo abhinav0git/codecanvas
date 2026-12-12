@@ -1,5 +1,3 @@
-"""`codecanvas` command line."""
-
 from __future__ import annotations
 
 import argparse
@@ -20,7 +18,6 @@ def _build(root: Path) -> tuple[Builder, dict]:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    """Write a starter config into the repo."""
     root = Path(args.root).resolve()
     path = root / CONFIG_NAME
     if path.exists() and not args.force:
@@ -32,7 +29,6 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_build(args: argparse.Namespace) -> int:
-    """Build the graph once and write it as JSON."""
     builder, graph = _build(Path(args.root))
     out = Path(args.out) if args.out else builder.cfg.state_dir / "graph.json"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +38,6 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
-    """Print how well references were resolved."""
     _, graph = _build(Path(args.root))
     kinds = Counter(n["kind"] for n in graph["nodes"])
     edges = Counter(e["kind"] for e in graph["edges"])
@@ -71,7 +66,6 @@ def cmd_stats(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    """Serve the live canvas."""
     from .server import serve
 
     cfg = load_config(Path(args.root))

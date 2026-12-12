@@ -1,16 +1,10 @@
 import type { FolderTree } from "./foldermap";
 import type { GEdge, Rect, XY } from "./types";
 
-/** Below this zoom, file-to-file bundles merge into folder-to-folder bundles. */
 export const FOLDER_ZOOM = 0.05;
 
-/** Folder ids are prefixed so they never clash with module ids. */
 export const DIR = "dir:";
 
-/**
- * The chain from a file or folder up to the repo root: [it, its folder, ..., ""]. Folders carry the DIR prefix;
- * `start` is a module id or a DIR-prefixed folder id.
- */
 export function chain(start: string, tree: FolderTree): string[] {
   const out = [start];
   let d = start.startsWith(DIR) ? tree.parent.get(start.slice(DIR.length)) : tree.folderOf.get(start);
@@ -22,11 +16,6 @@ export function chain(start: string, tree: FolderTree): string[] {
   return out;
 }
 
-/**
- * Groups the rest of the repo around one file or folder: nearby things stay separate, distant ones merge. A file is
- * grouped under the child of its lowest common folder with `anchor`, so for app/payments a file in app/services
- * counts as app/services and a file in cron_scripts as cron_scripts. Returns undefined for files inside `anchor`.
- */
 export function groupAround(anchor: string, tree: FolderTree): (module: string) => string | undefined {
   const above = new Set(chain(anchor, tree));
   const memo = new Map<string, string | undefined>();
@@ -42,10 +31,6 @@ export function groupAround(anchor: string, tree: FolderTree): (module: string) 
 
 export type LevelBundle = { from: string; to: string; edges: GEdge[] };
 
-/**
- * One bundle per pair of siblings: an edge between two files is drawn between the two children of their lowest common
- * folder that contain them, so far out the map shows how folders (and loose files) depend on each other.
- */
 export function folderBundles(edges: GEdge[], frameOf: Map<string, string>, tree: FolderTree): LevelBundle[] {
   const chains = new Map<string, string[]>();
   const chainOf = (m: string) => chains.get(m) ?? chains.set(m, chain(m, tree)).get(m)!;
@@ -71,7 +56,6 @@ export function folderBundles(edges: GEdge[], frameOf: Map<string, string>, tree
 
 export type Dep = { id: string; count: number };
 
-/** Every file inside a folder box, at any depth. */
 export function filesUnder(path: string, tree: FolderTree): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
@@ -82,10 +66,6 @@ export function filesUnder(path: string, tree: FolderTree): string[] {
   return out;
 }
 
-/**
- * What a file or folder depends on and what depends on it, with the other ends grouped by `groupOf` (undefined means
- * "inside"): the same question as for a function, asked one level up.
- */
 export function groupDeps(
   edges: GEdge[],
   frameOf: Map<string, string>,
@@ -108,11 +88,6 @@ export function groupDeps(
   return { uses: sorted(uses), usedBy: sorted(usedBy) };
 }
 
-/**
- * Right-angle path between the middles of two boxes, one step through the halfway line. Packed folder boxes touch, so
- * side-to-side links would be stubs; centre to centre the link crosses the (dimmed) code and reads as a road between
- * the two places. `lane` (screen pixels) shifts parallel links apart; `u` is canvas units per screen pixel.
- */
 export function levelPath(a: Rect, b: Rect, lane: number, u: number): string {
   const off = lane * u;
   const ax = a.x + a.w / 2;
@@ -126,7 +101,6 @@ export function levelPath(a: Rect, b: Rect, lane: number, u: number): string {
   return rounded(pts, 12 * u);
 }
 
-/** A polyline with rounded corners. */
 function rounded(pts: XY[], r: number): string {
   let d = `M${pts[0].x},${pts[0].y}`;
   for (let i = 1; i < pts.length - 1; i++) {

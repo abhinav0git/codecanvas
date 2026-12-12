@@ -11,7 +11,6 @@ import type { GFile, GNode } from "./types";
 export type FileData = { node: GNode; file?: GFile; counts: string; pulse: boolean; hue?: number; detailed?: boolean };
 export type CardData = { node: GNode; pulse: boolean; label?: string; uses?: string[]; usedBy?: number; body?: string };
 
-/** Short kind word shown on cards whose preview does not already say what they are. */
 const KIND_WORD: Record<string, string> = {
   constant: "const",
   variable: "var",
@@ -47,19 +46,12 @@ function Meta({ n, usedBy }: { n: GNode; usedBy?: number }) {
   );
 }
 
-/** Zoom below which no cards are mounted and each file is drawn as one picture; must match App. */
 export const OVERVIEW_ZOOM = 0.2;
-/** Longest side of a file picture, in canvas pixels. */
 const THUMB_MAX_PX = 4096;
 const THUMB_SCALE = [0.05, 0.14, 0.3];
 
-/**
- * The whole file drawn once on a small canvas: card boxes and the shape of their code. Used only for the file being
- * dragged at outline zooms; every other file is drawn by the shared tiles.
- */
 function FileThumb({ id, w, h }: { id: string; w: number; h: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  // three sharpness steps: far out every file is a few pixels wide and a coarse picture is enough
   const tier = useStore((s) => (s.transform[2] < 0.08 ? 0 : s.transform[2] < OVERVIEW_ZOOM ? 1 : 2));
   useEffect(
     () =>
@@ -84,7 +76,6 @@ function FileThumb({ id, w, h }: { id: string; w: number; h: number }) {
           ctx.fill();
           ctx.stroke();
           if (!it.code) continue;
-          // card name bar (cards show their own names once mounted), then one bar per line of code
           if (tier < 2 && it.kind === "card") {
             ctx.fillStyle = col("--fg-2");
             ctx.fillRect(it.x + 12, it.y + 13, Math.min(it.w - 24, 140), 10);
@@ -105,7 +96,6 @@ function FileThumb({ id, w, h }: { id: string; w: number; h: number }) {
 export const FileFrame = memo(function FileFrame({ data, width, height }: NodeProps<Node<FileData>>) {
   const { node, file, counts, pulse } = data;
   const outline = useStore((s) => s.transform[2] < CODE_ZOOM);
-  // the tiles draw every file at these zooms, except the one being dragged, which draws itself
   const dragged = useDraggingFrame() === node.id;
   const slash = node.file.lastIndexOf("/");
   const dir = slash >= 0 ? node.file.slice(0, slash + 1) : "";
@@ -160,8 +150,6 @@ export const ClassFrame = memo(function ClassFrame({ data }: NodeProps<Node<Card
 export const CODE_ZOOM = codeZoom();
 function CodeBlock({ code, id }: { code: string; id: string }) {
   const wantText = useStore((s) => s.transform[2] >= CODE_ZOOM);
-  // cards swap between outline and text a few at a time, so crossing the zoom threshold with many cards
-  // on screen spreads the work over several frames instead of one long stall
   const [readable, setReadable] = useState(wantText);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -171,7 +159,6 @@ function CodeBlock({ code, id }: { code: string; id: string }) {
     return queueDraw(() => flushSync(() => setReadable(wantText)), onScreen);
   }, [wantText, readable]);
   const mark = useMark(id);
-  // plain text first, colours a few cards per frame: many big cards appearing at once never block panning
   const [coloured, setColoured] = useState<string | undefined>(() => cachedHighlight(code));
   useEffect(() => {
     const hit = cachedHighlight(code);
@@ -184,7 +171,6 @@ function CodeBlock({ code, id }: { code: string; id: string }) {
     const base = coloured ?? escape(code);
     return mark?.names.length ? markNames(base, mark.names) : base;
   }, [readable, code, coloured, mark]);
-  // zoomed out, the file picture underneath draws the code; the card is only a box to click and mark
   if (!readable)
     return (
       <div className="card-code-wrap ghost" ref={ref} style={{ height: code.split("\n").length * CODE_LINE_H }}>
@@ -253,33 +239,20 @@ export const MissingCard = memo(function MissingCard({ data }: NodeProps<Node<Ca
 
 export type FolderData = { path: string; depth: number; hue: number };
 
-/** A folder box, drawn behind its files; its label is drawn above everything by FolderLabels. */
 export const FolderBox = memo(function FolderBox({ data }: NodeProps<Node<FolderData>>) {
   return <div className={`folder-box depth-${Math.min(data.depth, 4)}`} style={{ "--hue": data.hue } as CSSProperties} />;
 });
 
-/** x, y: the folder box's top-left corner (x already inset); w: room for the label. */
 export type FolderLabel = { id: string; x: number; y: number; w: number; path: string; depth: number; hue: number };
 
-/** Height a folder box keeps free above its files for the label (FOLDER_HEAD in foldermap.ts). */
 const LABEL_ROOM = 72;
 
-/**
- * Folder names above the files, never smaller than 13px on screen however far out you zoom.
- * A folder is named once it is wide enough on screen and its name does not cover another, so labels never pile up.
- */
 export const FolderLabels = memo(function FolderLabels({ labels, active, onSelect }: {
   labels: FolderLabel[];
-  /** The selected folder, DIR-prefixed like the label ids. */
   active?: string | null;
   onSelect?: (path: string) => void;
 }) {
-  // half steps of 1/zoom: zooming restyles these few labels a handful of times, not every frame
   const k = useStore((s) => Math.max(1, Math.round(2 / s.transform[2]) / 2));
-  // a label shows when its folder is wide enough on screen and it does not cover a label already shown
-  // (outer folders come first, so they win)
-  // the label sits in the box's header strip while it fits there; once it is taller than the strip it moves above
-  // the box like a tab, so it never covers the titles of the files inside
   const h = 22 * k;
   const top = (y: number) => (h + 16 <= LABEL_ROOM - 8 ? y + 16 : y - h - 4 * k);
   const visible = useMemo(() => {

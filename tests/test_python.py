@@ -48,22 +48,21 @@ def test_edges(repo):
     _, g = build(repo)
     e = edges(g)
     expected = {
-        ("samplepkg.core:compute", "references", "samplepkg.core:LIMIT"),  # default arg
-        ("samplepkg.core:compute", "calls", "samplepkg.helpers:fmt"),  # from-import
-        ("samplepkg.core:compute", "calls", "samplepkg.helpers:double"),  # module attribute
+        ("samplepkg.core:compute", "references", "samplepkg.core:LIMIT"),
+        ("samplepkg.core:compute", "calls", "samplepkg.helpers:fmt"),
+        ("samplepkg.core:compute", "calls", "samplepkg.helpers:double"),
         ("samplepkg.core:Worker", "inherits", "samplepkg.helpers:Base"),
-        ("samplepkg.core:Worker.run", "calls", "samplepkg.core:Worker.prepare"),  # self method
-        ("samplepkg.core:Worker.run", "calls", "samplepkg.helpers:Base.shared"),  # inherited method
+        ("samplepkg.core:Worker.run", "calls", "samplepkg.core:Worker.prepare"),
+        ("samplepkg.core:Worker.run", "calls", "samplepkg.helpers:Base.shared"),
         ("samplepkg.core:Worker.run", "calls", "samplepkg.core:compute"),
-        ("samplepkg.core:uses_local_import", "calls", "samplepkg.sub.deep:deep_fn"),  # function-level alias
-        ("samplepkg.sub.deep:deep_fn", "calls", "samplepkg.core:compute"),  # __init__ re-export
-        ("samplepkg.sub.deep:deep_fn", "calls", "samplepkg.helpers:fmt"),  # star import
+        ("samplepkg.core:uses_local_import", "calls", "samplepkg.sub.deep:deep_fn"),
+        ("samplepkg.sub.deep:deep_fn", "calls", "samplepkg.core:compute"),
+        ("samplepkg.sub.deep:deep_fn", "calls", "samplepkg.helpers:fmt"),
         ("samplepkg.helpers:fmt", "references", "samplepkg.helpers:SEP"),
         ("samplepkg.core:<main>", "calls", "samplepkg.core:compute"),
         ("samplepkg.core", "imports", "samplepkg.helpers"),
     }
     assert expected <= e
-    # a lambda bound to a local named like an imported function shadows it
     assert ("samplepkg.core:Worker.prepare", "calls", "samplepkg.helpers:fmt") not in e
     assert ("samplepkg.core:mode", "references", "samplepkg.core:mode") not in e
     assert "os.getenv" in node(g, "samplepkg.core:mode")["external"]
@@ -82,7 +81,7 @@ def test_incremental_new_file_and_delete(repo):
     assert set(builder.scan()) == {"samplepkg/extra.py", "samplepkg/helpers.py"}
     g2 = builder.graph()
     e = edges(g2)
-    assert ("samplepkg.core:broken", "calls", "samplepkg.helpers:gone") in e  # old caller now connects
+    assert ("samplepkg.core:broken", "calls", "samplepkg.helpers:gone") in e
     assert ("samplepkg.extra:gone_user", "calls", "samplepkg.helpers:gone") in e
     patch = diff(g1, g2)
     assert "missing:samplepkg.helpers.gone" in patch["removed_nodes"]

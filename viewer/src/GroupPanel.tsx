@@ -1,9 +1,7 @@
 import { DIR, type Dep } from "./levels";
 
-/** Name to show for a folder (DIR-prefixed) or file module id. */
 export type NameOf = (id: string) => string;
 
-/** "Depends on" / "Used by" for a file or folder, grouped one level up; the same question the card panel answers. */
 export function DepList({ title, deps, dir, nameOf, onPick }: {
   title: string;
   deps: Dep[];
@@ -41,7 +39,6 @@ export function DepList({ title, deps, dir, nameOf, onPick }: {
   );
 }
 
-/** Details for a folder: what is inside, what it depends on and what depends on it. */
 export function FolderPanel({ path, folders, files, fileCount, uses, usedBy, nameOf, onPick, onClose }: {
   path: string;
   folders: string[];

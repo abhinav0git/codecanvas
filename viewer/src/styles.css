@@ -1,4 +1,3 @@
-/* tokens ------------------------------------------------------------------------------------- */
 :root {
   --bg: #f5f6f8;
   --fg: #15171c;
@@ -36,7 +35,6 @@
   --e-imports: #b8bec9;
   --e-missing: #e5484d;
   --e-trunk: #6b7282;
-  /* tracing: what uses the selected item, and what it uses */
   --e-in: #d9730d;
   --e-out: #3d63f5;
 
@@ -111,7 +109,6 @@
   }
 }
 
-/* base ---------------------------------------------------------------------------------------- */
 * {
   box-sizing: border-box;
 }
@@ -150,7 +147,6 @@ button {
   height: 100%;
 }
 
-/* toolbar ------------------------------------------------------------------------------------- */
 .toolbar {
   display: flex;
   align-items: center;
@@ -165,8 +161,6 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* equal basis with .actions keeps the search centred; min-width stays auto so neither side
-     shrinks below its content, and the search box gives way instead */
   flex: 1 1 0;
 }
 .logo {
@@ -188,7 +182,6 @@ button {
 .logo-acc {
   stroke: var(--e-instantiates);
 }
-/* connection state rides on the logo's corner */
 .live-dot {
   position: absolute;
   right: -3px;
@@ -259,7 +252,6 @@ button {
   background: var(--surface);
   pointer-events: none;
 }
-/* opened from the keyboard many times a day: no animation */
 .results {
   position: absolute;
   top: calc(100% + 6px);
@@ -344,7 +336,6 @@ button {
   white-space: nowrap;
   transition: transform 140ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
 }
-/* our own chevron: the native one sits flush against the right edge */
 .arrange {
   appearance: none;
   -webkit-appearance: none;
@@ -366,7 +357,6 @@ button {
   }
 }
 
-/* stage --------------------------------------------------------------------------------------- */
 .stage {
   position: relative;
   flex: 1;
@@ -432,7 +422,6 @@ button {
   box-shadow: var(--shadow-sm);
 }
 
-/* legend (doubles as the edge filter) */
 .legend {
   position: absolute;
   top: 12px;
@@ -556,7 +545,6 @@ button {
 .legend-item.on.ek-hubs .swatch { background: var(--k-constant); }
 .legend-item.on.ek-imports .swatch { background: repeating-linear-gradient(90deg, var(--e-imports) 0 2px, transparent 2px 4px); }
 
-/* frames -------------------------------------------------------------------------------------- */
 .react-flow__node-file,
 .react-flow__node-cls,
 .react-flow__node-card,
@@ -585,7 +573,6 @@ button {
   border: 1px solid var(--frame-line);
   border-radius: 14px;
 }
-/* peek: readable code under the pointer when it is too small on the canvas ----------------------- */
 .peek {
   position: fixed;
   z-index: 50;
@@ -631,7 +618,6 @@ button {
   max-height: calc(100vh - 140px);
   overflow: hidden;
 }
-/* one row per source line; long lines wrap under their own text, the number stays on the first visual line */
 .peek-row {
   display: flex;
   align-items: flex-start;
@@ -665,7 +651,6 @@ button {
   }
 }
 
-/* folder boxes ---------------------------------------------------------------------------------- */
 .react-flow__node-folder {
   pointer-events: none !important;
 }
@@ -724,7 +709,6 @@ button {
   border-radius: 14px;
   pointer-events: none;
 }
-/* at outline zooms the tiles draw file backgrounds and code; the frame keeps only its title */
 .app.outline .file-frame:not(.dragged):not(.has-error) {
   background: transparent;
   border-color: transparent;
@@ -839,7 +823,6 @@ button {
   text-overflow: ellipsis;
 }
 
-/* cards --------------------------------------------------------------------------------------- */
 .card-wrap {
   position: relative;
   width: 100%;
@@ -989,7 +972,6 @@ mark.use {
   overflow: hidden;
 }
 
-/* code too small to read: the file picture shows it, cards and classes are see-through boxes on top */
 .app.outline .react-flow__node-card:not(.focus):not(.selected) .card,
 .app.outline .react-flow__node-cls .class-frame {
   background: transparent;
@@ -997,7 +979,6 @@ mark.use {
   box-shadow: none;
 }
 
-/* names readable without zooming in: three times the size while the code is drawn as outlines */
 .app.outline .card-head {
   height: auto;
 }
@@ -1017,7 +998,6 @@ mark.use {
   font-size: 34px;
 }
 
-/* selection and focus */
 .react-flow__node.selected .card,
 .react-flow__node.focus .card {
   border-color: var(--accent);
@@ -1034,7 +1014,6 @@ mark.use {
   opacity: 0.4;
 }
 
-/* live: new or changed chunks pulse a ring (transform + opacity only) */
 .pulse-ring,
 .frame.pulse::after {
   content: "";
@@ -1060,8 +1039,6 @@ mark.use {
   }
 }
 
-/* edges --------------------------------------------------------------------------------------- */
-/* lines and folder labels draw above every card (React Flow gives nodes their own z-index) */
 .react-flow__viewport-portal {
   z-index: 5000;
   pointer-events: none;
@@ -1075,7 +1052,6 @@ mark.use {
   overflow: visible;
   pointer-events: none;
 }
-/* edges are display only: they must never take the pointer away from the card underneath */
 .react-flow__edges,
 .react-flow__edge,
 .react-flow__edge-interaction {
@@ -1096,7 +1072,6 @@ mark.use {
   stroke-dasharray: 5 4;
   stroke-opacity: 0.85;
 }
-/* overview: the same file-to-file bundles as zoomed in, kept a readable width on screen */
 .app.overview .react-flow__edge.e-trunk path.react-flow__edge-path {
   stroke-width: calc(1.5px * var(--inv-zoom, 1));
   stroke-opacity: 0.5;
@@ -1115,7 +1090,6 @@ mark.use {
   position: relative;
   z-index: 1;
 }
-/* frames showing their cards: the name sits just above the frame so the cards cannot cover it */
 .app.overview .file-frame.has-cards .frame-head {
   position: absolute;
   left: 0;
@@ -1127,8 +1101,6 @@ mark.use {
 .app.overview .frame-meta {
   display: none;
 }
-/* fade through the stroke paint, not group opacity: group opacity makes the browser composite every
-   line separately on each pan frame, which halved the frame rate with a card selected */
 .has-focus .react-flow__edge:not(.hl) path.react-flow__edge-path {
   stroke-opacity: 0.06;
   marker-end: none;
@@ -1138,7 +1110,6 @@ mark.use {
   stroke-opacity: 1;
 }
 
-/* routed lines and bundles */
 .react-flow__edge.local path.react-flow__edge-path {
   stroke-width: 1.25;
   stroke-opacity: 0.55;
@@ -1152,7 +1123,6 @@ mark.use {
   stroke: var(--accent);
   stroke-opacity: 0.9;
 }
-/* traced lines: colour by direction, with a dash that flows from caller to callee */
 .react-flow__edge.hl.dir-in path.react-flow__edge-path {
   stroke: var(--e-in);
 }
@@ -1163,7 +1133,6 @@ mark.use {
 .react-flow__edge.hl.dir-out path.react-flow__edge-path {
   stroke-width: 2.25;
 }
-/* dashes are costly to paint on long lines: only small traces get them (flowing), big ones stay solid */
 .react-flow__edge.hl.flow path.react-flow__edge-path {
   stroke-dasharray: 10 6;
   stroke-dashoffset: var(--dash-start, 0px);
@@ -1182,7 +1151,6 @@ mark.use {
     animation: none !important;
   }
 }
-/* chips at the canvas edge pointing at traced cards that are off screen */
 .offscreen-layer {
   position: absolute;
   inset: 0;
@@ -1264,7 +1232,6 @@ mark.use {
 .dir-key.dir-out {
   color: var(--e-out);
 }
-/* far out: a wide invisible stroke over each bundle catches the pointer for its hover label */
 .trunk-hits path {
   fill: none;
   stroke: transparent;
@@ -1313,7 +1280,6 @@ mark.use {
   text-overflow: ellipsis;
   pointer-events: all;
   cursor: pointer;
-  /* no press-scale here: labels are placed with a large translate(), and scaling would move them away from the pointer */
   transition: border-color 150ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1359,7 +1325,6 @@ mark.use {
   }
 }
 
-/* toasts -------------------------------------------------------------------------------------- */
 .toasts {
   position: absolute;
   left: 50%;
@@ -1413,7 +1378,6 @@ mark.use {
 .toast.remove .toast-dot,
 .toast.error .toast-dot { background: var(--e-missing); }
 
-/* side panel ---------------------------------------------------------------------------------- */
 .panel {
   position: absolute;
   top: 8px;
@@ -1633,7 +1597,6 @@ mark.use {
   .hljs-meta { color: #f07cc4; }
 }
 
-/* small screens ------------------------------------------------------------------------------- */
 @media (max-width: 900px) {
   .stats,
   .live-label {
@@ -1655,7 +1618,6 @@ mark.use {
   }
 }
 
-/* motion preferences -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .chevron {
     transition: none;
@@ -1677,7 +1639,6 @@ mark.use {
   }
 }
 
-/* trace dock: one scope at a time ---------------------------------------------------------------- */
 .trace-btn {
   height: 26px;
   padding: 0 10px;
@@ -1916,7 +1877,6 @@ mark.use {
   vertical-align: middle;
 }
 
-/* numbers on cards: call order of the traced function, or flow steps */
 .step-badges {
   position: absolute;
   left: 0;
@@ -1946,7 +1906,6 @@ mark.use {
   box-shadow: 0 0 0 calc(2px * var(--k)) var(--surface), 0 0 0 calc(5px * var(--k)) color-mix(in srgb, var(--e-in) 35%, transparent);
 }
 
-/* flows menu */
 .flows {
   position: relative;
 }
@@ -2050,7 +2009,6 @@ mark.use {
   font-size: 12px;
 }
 
-/* story player under the dock */
 .story-bar {
   display: flex;
   align-items: center;
@@ -2105,7 +2063,6 @@ mark.use {
   stroke-opacity: 0.85;
 }
 
-/* recording a story */
 .record-bar {
   position: absolute;
   top: 10px;
@@ -2180,7 +2137,6 @@ mark.use {
   font-size: 12px;
 }
 
-/* ---- levels (Phase 3) ---- */
 .levels {
   display: inline-flex;
   padding: 2px;
@@ -2254,7 +2210,6 @@ mark.use {
 .dep-total {
   font-weight: 400;
 }
-/* folder level: the code steps back so the folder links read */
 .app.folder-level .tile-layer,
 .app.folder-level .react-flow__node-file {
   opacity: 0.35;
@@ -2268,7 +2223,6 @@ mark.use {
 .app.folder-level .react-flow__edge.level.dir-out path.react-flow__edge-path {
   stroke: var(--e-out);
 }
-/* a story playing, zoomed out: only its files and links stand out */
 .app.story-far .tile-layer,
 .app.story-far .react-flow__node-file,
 .app.story-far .folder-label {
@@ -2283,7 +2237,6 @@ mark.use {
   stroke-opacity: 1;
   marker-end: none;
 }
-/* Fit with its menu (Re-layout) */
 .view-menu {
   position: relative;
 }

@@ -69,15 +69,10 @@ function useMediaQuery(query: string): boolean {
 }
 type SavedLayout = { version?: number; mode?: Arrange; frames?: Record<string, XY> };
 const PULSE_MS = 4000;
-/** Extra area around the viewport (as a fraction of its size) whose frames get their cards mounted. */
 const DETAIL_MARGIN = 0.3;
-/** Open frames close once they are this much further away (as a fraction of the viewport). */
 const KEEP_MARGIN = 0.7;
-/** Frames this far around the viewport (fraction of its size) are rendered, even without their cards. */
 const SHOW_MARGIN = 0.6;
-/** Most cards mounted in one animation frame while zooming or panning into new code. */
 const MOUNT_BUDGET = 120;
-/** Longest stretch of routing work done at once, so the page stays responsive. */
 const ROUTE_SLICE_MS = 10;
 
 function load<T>(key: string, fallback: T): T {
@@ -92,9 +87,7 @@ function load<T>(key: string, fallback: T): T {
 function save(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
 }
 
 function applyPatch(g: Graph, p: Patch): Graph {
@@ -107,7 +100,6 @@ function applyPatch(g: Graph, p: Patch): Graph {
   return { ...g, version: p.version, files: p.files, stats: p.stats, nodes: [...nodes.values()], edges: [...edges.values()] };
 }
 
-
 function rectsOf(positions: Map<string, XY>, layout: FrameLayout): Map<string, Rect> {
   const rects = new Map<string, Rect>();
   for (const [id, p] of positions) {
@@ -117,7 +109,6 @@ function rectsOf(positions: Map<string, XY>, layout: FrameLayout): Map<string, R
   return rects;
 }
 
-/** Hub targets, the "uses …" notes they produce on cards, and the frame layout that makes room for those notes. */
 function viewOf(g: Graph) {
   const hubs = computeHubs(g.nodes, g.edges);
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -126,7 +117,6 @@ function viewOf(g: Graph) {
   return { hubs, notes, layout };
 }
 
-/** Generated frame positions for the chosen arrangement. */
 function arrange(mode: Arrange, g: Graph, layout: FrameLayout, hubs: Map<string, number>): Map<string, XY> {
   const modules = visibleModules(g.nodes, layout);
   const sizes = new Map(modules.map((id) => [id, layout.size.get(id)!]));
@@ -146,9 +136,7 @@ function Canvas() {
   const [positions, setPositions] = useState<Map<string, XY>>(new Map());
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const overview = useStore((st) => st.transform[2] < OVERVIEW_ZOOM);
-  /** Code too small to read: each file's picture draws it, cards are see-through boxes on top. */
   const outline = useStore((st) => st.transform[2] < CODE_ZOOM);
-  // whole-number steps so labels re-style a handful of times per zoom gesture, not every frame
   const invZoom = useStore((st) => (st.transform[2] < OVERVIEW_ZOOM ? Math.round(1 / st.transform[2]) : 1));
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -157,7 +145,6 @@ function Canvas() {
   const [live, setLive] = useState<"connecting" | "live" | "offline">("connecting");
   const [kinds, setKinds] = useState<Set<string>>(() => new Set(load<string[]>("cc.kinds.v2", [...DEFAULT_KINDS])));
   const [showHubs, setShowHubs] = useState<boolean>(() => load("cc.hubs", false));
-  /** The code peek under the pointer at outline zoom; P turns it on and off. */
   const [peekOn, setPeekOn] = useState<boolean>(() => load("cc.peek", true));
   const togglePeek = useCallback(() => {
     setPeekOn((on) => {
@@ -169,21 +156,16 @@ function Canvas() {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [bundle, setBundle] = useState<string | null>(null);
-  /** A selected folder box (DIR-prefixed id): its panel and its links to the rest of the repo. */
   const [folderSel, setFolderSel] = useState<string | null>(null);
-  /** The trace dock: the trail of functions visited, and where in it we are. */
   const [trace, setTrace] = useState<{ trail: string[]; at: number } | null>(null);
   const traceRef = useRef(trace);
   traceRef.current = trace;
-  /** A flow or saved story being played: its steps are the dock's trail while it plays. */
   const [story, setStory] = useState<Story | null>(null);
   const [recording, setRecording] = useState<string[] | null>(null);
   const [storyName, setStoryName] = useState("");
   const [stories, setStories] = useState<Story[]>([]);
   const [dragging, setDragging] = useState<string | null>(null);
-  /** Frames whose cards are mounted; grows as frames come into view, reset in the overview. */
   const [detail, setDetail] = useState<Set<string>>(new Set());
-  /** Frames rendered at all: those around the viewport, kept until well off screen (own culling, with margins). */
   const [shown, setShown] = useState<Set<string>>(new Set());
   const shownRef = useRef(shown);
   shownRef.current = shown;
@@ -204,8 +186,6 @@ function Canvas() {
   const liveText = live === "live" ? "Live" : live === "offline" ? "Reconnecting…" : "Connecting…";
   const toastId = useRef(0);
   const fitted = useRef(false);
-  /** Fits every file frame (React Flow's fitView only sees the frames that are currently rendered). */
-  /** The viewport that shows every file, clear of the legend and the outermost folder label. */
   const fitViewport = useCallback(() => {
       const lay = layoutRef.current;
       if (!lay) return null;
@@ -225,12 +205,10 @@ function Canvas() {
       const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
       const W = pane?.width ?? window.innerWidth;
       const H = pane?.height ?? window.innerHeight;
-      // keep clear of the legend: beside it when open, below its collapsed button otherwise
       const legendEl = document.querySelector(".legend");
       const legend = legendEl?.getBoundingClientRect();
       const open = legendEl && !legendEl.classList.contains("collapsed");
       const left = open && legend && pane ? legend.right - pane.left + 12 : 16;
-      // folder labels sit above their boxes: leave room for the outermost one
       const top = (!open && legend && pane ? legend.bottom - pane.top + 12 : 16) + 32;
       const availW = W - left - 16;
       const availH = H - top - 16;
@@ -244,13 +222,11 @@ function Canvas() {
     },
     [rf, fitViewport],
   );
-  /** While the camera is flying to a target, frames along the way do not mount their cards. */
   const flyingUntil = useRef(0);
   graphRef.current = graph;
   selectedRef.current = selected;
   positionsRef.current = positions;
 
-  // `?debug` exposes the camera and graph for profiling from the console
   useEffect(() => {
     if (new URLSearchParams(location.search).has("debug")) Object.assign(window, { __rf: rf, __graph: () => graphRef.current, __pos: () => positionsRef.current });
   }, [rf]);
@@ -307,7 +283,6 @@ function Canvas() {
       if (!frame) return;
       x += frame.x;
       y += frame.y;
-      // the trace dock takes the bottom of the screen instead of the side panel
       const docked = traceRef.current !== null;
       const panelW = docked ? 0 : Math.min(520, window.innerWidth);
       const dockH = docked ? dockHeight() : 0;
@@ -316,14 +291,12 @@ function Canvas() {
       const zoom = Math.min(1.1, viewW / w, viewH / Math.min(h, 900));
       const cx = x + w / 2 + panelW / 2 / zoom;
       const cy = (docked ? y + Math.min(h, viewH / zoom) / 2 : y + h / 2) + dockH / 2 / zoom;
-      // fly: pull back, glide and come in, never a cut; cards along the way stay unmounted until it lands
       const duration = flyTo(rf, { cx, cy, zoom });
       flyingUntil.current = performance.now() + duration + 30;
     },
     [rf],
   );
 
-  // full (re)load ---------------------------------------------------------------------------------
   const loadAll = useCallback(async () => {
     const [g, saved] = await Promise.all([
       fetchJson<Graph>("api/graph"),
@@ -355,7 +328,6 @@ function Canvas() {
     saveLayout(pos);
   }, [saveLayout]);
 
-  // live patches ----------------------------------------------------------------------------------
   const onPatch = useCallback(
     (p: Patch) => {
       const g = graphRef.current;
@@ -430,12 +402,9 @@ function Canvas() {
       setLive("offline");
     };
     return () => es.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // build React Flow nodes ------------------------------------------------------------------------
   const cardCount = useRef(new Map<string, number>());
-  /** Members of every frame (module or class), in source order, and each file's summary line; once per graph. */
   const members = useMemo(() => {
     const children = new Map<string, GNode[]>();
     const kindCount = new Map<string, Record<string, number>>();
@@ -470,7 +439,6 @@ function Canvas() {
     return { children, summary };
   }, [graph, layout, fileByModule, byId]);
 
-  /** Boxes and code for each file's zoomed-out picture, positioned inside the file frame. */
   const thumbVersion = useMemo(() => ({}), [members, layout]);
   useEffect(() => {
     const cache = new Map<string, ThumbItem[]>();
@@ -497,10 +465,6 @@ function Canvas() {
     });
   }, [members, layout]);
 
-  /**
-   * The card and class nodes inside one file, built once and reused: React Flow skips nodes whose object did not
-   * change, so mounting one more frame costs only that frame's cards, not a rebuild of every node.
-   */
   const frameChildren = useMemo(() => {
     const cache = new Map<string, Node[]>();
     return (mid: string): Node[] => {
@@ -551,7 +515,6 @@ function Canvas() {
     };
   }, [members, layout, byId, pulse, notes, hubs]);
 
-  /** File frame nodes; rebuilt only when frames move or the graph changes, not when cards mount. */
   const fileNodes = useMemo(() => {
     const out = new Map<string, Node>();
     if (!graph) return out;
@@ -573,7 +536,6 @@ function Canvas() {
     return out;
   }, [graph, layout, positions, members, fileByModule, pulse]);
 
-  /** Folder boxes around the files (folder arrangement only); they follow files that are dragged. */
   const tree = useMemo(() => (graph && mode === "folders" ? folderTree([...fileNodes.keys()], pathsOf(graph)) : null), [graph, mode, fileNodes]);
   const folderNodes = useMemo<Node[]>(() => {
     if (!graph || !tree) return [];
@@ -638,7 +600,6 @@ function Canvas() {
     }
   }, [graph, fileNodes, folderNodes, frameChildren, pulse, overview, detail, shown, dragging, setNodes, rf, fitAll]);
 
-  // progressive detail ----------------------------------------------------------------------------
   const updateDetail = useCallback((vp: Viewport) => {
     const lay = layoutRef.current;
     if (!lay) return;
@@ -648,7 +609,6 @@ function Canvas() {
     const y0 = -vp.y / vp.zoom - h * DETAIL_MARGIN;
     const x1 = x0 + w * (1 + 2 * DETAIL_MARGIN);
     const y1 = y0 + h * (1 + 2 * DETAIL_MARGIN);
-    // frames to render at all: around the viewport, kept until well off screen
     {
       const sx0 = x0 - w * SHOW_MARGIN;
       const sy0 = y0 - h * SHOW_MARGIN;
@@ -672,13 +632,10 @@ function Canvas() {
         setShown(nextShown);
       }
     }
-    // the overview draws each file as one picture (see FileThumb), so no cards are mounted there
     if (vp.zoom < OVERVIEW_ZOOM) {
       if (detailRef.current.size) setDetail(new Set());
       return;
     }
-    // frames already open stay open until they are well off screen, so small pans do not remount them,
-    // but the open set never grows past what is around the viewport: long pans cannot pile up cards
     const kx0 = x0 - w * KEEP_MARGIN;
     const ky0 = y0 - h * KEEP_MARGIN;
     const kx1 = x1 + w * KEEP_MARGIN;
@@ -700,7 +657,6 @@ function Canvas() {
         wanted.push([id, dx * dx + dy * dy]);
       }
     }
-    // new frames open a few hundred cards per frame, nearest first, so zooming into a dense area never stalls
     wanted.sort((a, b) => a[1] - b[1]);
     let budget = MOUNT_BUDGET;
     let pending = false;
@@ -727,7 +683,6 @@ function Canvas() {
       cancelAnimationFrame(detailFrame.current);
       const wait = flyingUntil.current - performance.now();
       if (wait > 0) {
-        // settle once the flight ends, with the final viewport
         window.clearTimeout(detailTimer.current);
         detailTimer.current = window.setTimeout(() => updateDetail(rf.getViewport()), wait);
         return;
@@ -741,12 +696,10 @@ function Canvas() {
     if (graph) scheduleDetail(rf.getViewport());
   }, [graph, positions, scheduleDetail, rf]);
 
-  // routing ---------------------------------------------------------------------------------------
   const geo = useMemo(() => {
     return graph ? geometry(graph.nodes, layout, positions) : null;
   }, [graph, layout, positions]);
 
-  /** Connections drawn without a selection: chosen kinds, no shared-helper lines unless asked for. */
   const visibleEdges = useMemo(
     () =>
       (graph?.edges ?? []).filter(
@@ -755,7 +708,6 @@ function Canvas() {
     [graph, kinds, showHubs, hubs],
   );
 
-  /** Background routing: paths appear as they are computed, frames on screen first. */
   const routing = useMemo(() => (geo ? new RouteStore(geo, visibleEdges) : null), [geo, visibleEdges]);
   const [routeTick, setRouteTick] = useState(0);
   useEffect(() => {
@@ -781,7 +733,6 @@ function Canvas() {
   }, [routing]);
   useEffect(() => routing?.prioritise(detail), [routing, detail]);
 
-  /** Line objects kept by id and path, so redrawing after routing progress only touches lines that changed. */
   const lineCache = useRef(new Map<string, Line>());
   const keepLine = useCallback((l: Line): Line => {
     const old = lineCache.current.get(l.id);
@@ -791,7 +742,6 @@ function Canvas() {
     return l;
   }, []);
 
-  /** Where the "missing" cards sit: a column left of every frame. */
   const missingAt = useMemo(() => {
     let minX = Infinity;
     let minY = Infinity;
@@ -809,7 +759,6 @@ function Canvas() {
   const baseLines = useMemo<Line[]>(() => {
     if (!graph || !geo || !routing) return [];
     const out: Line[] = [];
-    // zoomed out, only the file-to-file bundles: the same right-angle lines as when zoomed in
     if (!overview)
       for (const e of visibleEdges) {
         const route = routing.local.get(e.id);
@@ -858,16 +807,10 @@ function Canvas() {
     return out;
   }, [graph, geo, routing, routeTick, visibleEdges, overview, positions, kinds, byId, missingAt, keepLine]);
 
-  // focus highlight -------------------------------------------------------------------------------
   const focus = hovered ?? selected;
 
-  /**
-   * Every connection of the focused card, routed through the bundles to the exact cards at both ends.
-   * Routed in ~10 ms slices so selecting a heavily used helper never blocks the page.
-   */
   const [focusLines, setFocusLines] = useState<Line[]>([]);
   const focusDrawn = useRef<string | null>(null);
-  // the traced item's lines use the routed bundles: re-run once routing finishes, without clearing what is drawn
   const routingDone = routing?.done ?? false;
   useEffect(() => {
     const again = focusDrawn.current === focus;
@@ -897,15 +840,12 @@ function Canvas() {
         const fa = geo.frameOf.get(e.source);
         const fb = geo.frameOf.get(e.target);
         if (!fa || !fb) continue;
-        // start at the exact row that uses the target, not the middle of the card
         const src = byId.get(e.source);
         const rect = geo.abs.get(e.source);
         const rowY = src && rect && e.lines.length ? cardRowY(src, rect, e.lines[0]) ?? undefined : undefined;
         const d = fa === fb ? localPath(e, geo, routing.routers, rowY) : throughPath(e, geo, routing.routers, routing.trunks, rowY);
         if (!d) continue;
-        // "used by" and "uses" in two colours, so direction reads at a glance
         const dir = e.target === focus ? "in" : "out";
-        // the flowing dash only for small traces: hundreds of animated lines would cost every frame
         const flow = todo.length <= FLOW_MAX ? " flow" : "";
         out.push({ id: `focus|${e.id}`, d, frames: [fa, fb], className: `e-${e.kind} hl dir-${dir}${flow}`, marker: dir });
       }
@@ -918,7 +858,6 @@ function Canvas() {
     };
   }, [graph, geo, routing, routingDone, focus, overview, byId]);
 
-  // storyline: trace dock, numbered calls, flows ------------------------------------------------------
   const idx = useMemo(() => indexEdges(graph?.edges ?? EMPTY_EDGES), [graph]);
   const entries = useMemo(() => (graph ? entryPoints(graph.nodes, idx, byId, hubs) : []), [graph, idx, byId, hubs]);
   const traceable = useCallback((id: string | null) => {
@@ -954,18 +893,15 @@ function Canvas() {
     setStory(null);
   }, []);
 
-  // with the dock open, selecting another card (on the canvas, in the dock, from search) adds it to the trail
   useEffect(() => {
     const t = traceRef.current;
     if (!t || !selected || selected === t.trail[t.at] || !traceable(selected)) return;
     const next = { trail: [...t.trail.slice(0, t.at + 1), selected], at: t.at + 1 };
     traceRef.current = next;
     setTrace(next);
-    // leaving the path of a playing story ends it; its steps stay in the trail
     setStory(null);
   }, [selected, traceable]);
 
-  // recording a story: every card selected becomes the next step
   useEffect(() => {
     if (!recording || !selected || !traceable(selected)) return;
     setRecording((r) => (r && r[r.length - 1] !== selected ? [...r, selected] : r));
@@ -1027,7 +963,6 @@ function Canvas() {
     [pushToast],
   );
 
-  /** Lines between consecutive steps of the playing story, routed like the trace lines. */
   const [storyLines, setStoryLines] = useState<Line[]>([]);
   useEffect(() => {
     setStoryLines([]);
@@ -1052,7 +987,6 @@ function Canvas() {
     setStoryLines(out);
   }, [story, graph, geo, routing, routingDone, idx]);
   const storyIds = useMemo(() => new Set(story?.steps.map((x) => x.id) ?? []), [story]);
-  /** Zoomed out while a story plays: only its files and links are drawn, the rest of the map steps back. */
   const storyFar = !!story && overview;
   const storyFiles = useMemo<Line[]>(() => {
     if (!storyFar || !story || !geo) return [];
@@ -1067,7 +1001,6 @@ function Canvas() {
     });
   }, [storyFar, story, geo]);
 
-  /** Numbers on cards: steps of the playing story, or the order the selected function runs things. */
   const badges = useMemo<Badge[]>(() => {
     if (!geo || (overview && !story)) return [];
     const out: Badge[] = [];
@@ -1086,9 +1019,6 @@ function Canvas() {
     return out;
   }, [geo, overview, story, selected, trace, idx, traceable]);
 
-  /** Lines of the rendered frames; a dragged frame hides its lines; a focused file highlights its bundles. */
-  // levels: folders far out, files in the overview, code up close ------------------------------------
-  /** Zoom that shows the whole repo; the folder level starts a little above it, so Fit always lands on folders. */
   const [fitZoom, setFitZoom] = useState(0);
   useEffect(() => {
     const measure = () => setFitZoom(fitViewport()?.zoom ?? 0);
@@ -1101,7 +1031,6 @@ function Canvas() {
   }, [positions, fitViewport]);
   const folderZoom = tree && fitZoom ? Math.min(OVERVIEW_ZOOM * 0.75, Math.max(FOLDER_ZOOM, fitZoom * 1.25)) : 0;
   const farOut = useStore((st) => st.transform[2] < folderZoom);
-  /** Connections that count for files and folders: the chosen kinds, shared helpers included. */
   const levelEdges = useMemo(
     () => (graph?.edges ?? []).filter((e) => kinds.has(e.kind) && e.source !== e.target && e.resolution !== "missing"),
     [graph, kinds],
@@ -1116,13 +1045,11 @@ function Canvas() {
     (id: string) => (id === DIR ? "(repo root)" : id.startsWith(DIR) ? `${id.slice(DIR.length)}/` : byId.get(id)?.file ?? id),
     [byId],
   );
-  /** What the folder level asks about: the selected folder, else the file of the selected card. */
   const levelAnchor = folderSel ?? (selected && geo ? geo.frameOf.get(selected) ?? null : null);
   const levelLines = useMemo<Line[] | null>(() => {
     if (!farOut || !tree || !geo) return null;
     const out: Line[] = [];
     const bundles = folderBundles(visibleEdges, geo.frameOf, tree);
-    // bundles leaving the same box fan out a little so they do not sit on one another
     const lanes = new Map<string, number>();
     const fan = (key: string) => {
       const i = lanes.get(key) ?? 0;
@@ -1152,7 +1079,6 @@ function Canvas() {
         setFolderSel(id);
       } else setSelected(id);
     };
-    // only the heaviest links when nothing is selected, so the map reads as a few strong roads
     const top = bundles.sort((x, y) => y.edges.length - x.edges.length).slice(0, levelAnchor ? 0 : LEVEL_LINES);
     for (const b of top) add(b.from, b.to, b.edges.length, "e-trunk level", "trunk", pick(b.from));
     if (levelAnchor) {
@@ -1162,7 +1088,6 @@ function Canvas() {
     }
     return out;
   }, [farOut, tree, geo, visibleEdges, levelEdges, levelAnchor, levelRect, levelName, fitZoom]);
-  /** The selected folder's panel: what is inside, and what it depends on and is used by, one level up. */
   const folderInfo = useMemo(() => {
     if (!folderSel || !tree || !geo) return null;
     const path = folderSel.slice(DIR.length);
@@ -1174,16 +1099,13 @@ function Canvas() {
       ...groupDeps(levelEdges, geo.frameOf, groupAround(folderSel, tree)),
     };
   }, [folderSel, tree, geo, levelEdges, levelName]);
-  /** A selected file's links to other files: the folder panel's question for one file. */
   const fileDeps = useMemo(() => {
     if (!selected || !geo || byId.get(selected)?.kind !== "module") return null;
     return groupDeps(levelEdges, geo.frameOf, (m) => (m === selected ? undefined : m));
   }, [selected, geo, byId, levelEdges]);
-  // a card selection replaces a folder selection
   useEffect(() => {
     if (selected) setFolderSel(null);
   }, [selected]);
-  /** Fly to a folder box or a file, from the folder panel or a level line. */
   const pickLevel = useCallback(
     (id: string) => {
       if (!id.startsWith(DIR)) {
@@ -1203,7 +1125,6 @@ function Canvas() {
     },
     [focusNode, folderRect, rf],
   );
-  /** The level buttons jump to the zoom where each level reads best, around the middle of the screen. */
   const level = useStore((st) => (st.transform[2] < folderZoom ? "folders" : st.transform[2] < OVERVIEW_ZOOM ? "files" : "code"));
   const goLevel = useCallback(
     (to: "folders" | "files" | "code") => {
@@ -1235,7 +1156,6 @@ function Canvas() {
   }, [baseLines, focusLines, storyLines, focus, dragging, byId, shown]);
   const drawn = storyFar ? [...storyFiles, ...storyLines] : levelLines ?? lines;
 
-  // mark where the focused item is used inside every connected card ----------------------------------
   useEffect(() => {
     const next = new Map<string, Mark>();
     const f = focus ? byId.get(focus) : undefined;
@@ -1253,14 +1173,11 @@ function Canvas() {
       for (const e of graph.edges) {
         if (e.kind === "imports") continue;
         if (e.target === f.id) {
-          // callers: the lines that use the focused item, and its name on them
           for (const l of e.lines) add(e.source, l, f.name);
         } else if (e.source === f.id) {
           const t = byId.get(e.target);
           if (!t) continue;
-          // the focused card: where it uses each target
           for (const l of e.lines) add(f.id, l, t.name);
-          // the targets: their own name at the definition
           add(e.target, null, t.name);
         }
       }
@@ -1319,7 +1236,6 @@ function Canvas() {
     );
   }, [focus, graph, byId, layout, nodes.length, setNodes, storyIds]);
 
-  // search ---------------------------------------------------------------------------------------
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q || !graph) return [];
@@ -1335,7 +1251,6 @@ function Canvas() {
 
   useEffect(() => setActive(0), [query]);
 
-  /** Fit: the whole repo, or while a story plays, just its files in the room above the dock. */
   const fit = useCallback(() => {
     if (!story || !geo) return fitAll(300);
     let x0 = Infinity;
@@ -1818,12 +1733,10 @@ function Canvas() {
   );
 }
 
-/** Empty package markers (`__init__.py` with no code) add nothing to the canvas. */
 function isHiddenModule(n: GNode, children: Map<string, GNode[]>): boolean {
   return n.name === "__init__.py" && !(children.get(n.id)?.length ?? 0);
 }
 
-/** Stable hue per top-level folder pair, so files from one area share a label colour. */
 function folderHue(path: string): number {
   const dir = path.split("/").slice(0, -1).slice(0, 2).join("/") || ".";
   let h = 0;
@@ -1831,16 +1744,13 @@ function folderHue(path: string): number {
   return ((h % 360) + 360) % 360;
 }
 
-/** Folder-level links drawn when nothing is selected, heaviest first. */
 const LEVEL_LINES = 30;
 const EMPTY_EDGES: GEdge[] = [];
 
-/** Height of the trace dock; must match .dock in styles.css. */
 function dockHeight(): number {
   return Math.min(380, Math.round(window.innerHeight * 0.42));
 }
 
-/** The player under the trace dock while a flow or story plays: where we are and how we got here. */
 function StoryBar({ story, at, byId, onMove }: { story: Story; at: number; byId: Map<string, GNode>; onMove: (to: number) => void }) {
   const st = story.steps[at];
   const from = st?.from ? byId.get(st.from) : undefined;
@@ -1871,7 +1781,6 @@ function StoryBar({ story, at, byId, onMove }: { story: Story; at: number; byId:
     </footer>
   );
 }
-/** Traces with more lines than this get static dashes instead of flowing ones. */
 const FLOW_MAX = 40;
 
 function pathsOf(g: Graph): Map<string, string> {

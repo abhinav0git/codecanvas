@@ -5,19 +5,14 @@ import { CODE_CHAR_W, CODE_LINE_H, codeShape, queueDraw } from "./code";
 import { thumbItems } from "./thumbs";
 import type { XY } from "./types";
 
-/** Canvas pixels per tile side. */
 const TILE_PX = 1024;
-/** Tiles kept in memory, drawn or not on screen. */
 const CACHE_MAX = 160;
-/** Extra tiles drawn around the viewport, as a fraction of its size. */
 const MARGIN = 0.25;
 
-/** Picture sharpness (canvas px per canvas unit) for a zoom: a few fixed steps, so tiles are reused while zooming. */
 function scaleFor(zoom: number): number {
   return zoom < 0.05 ? 0.04 : zoom < 0.12 ? 0.1 : 0.25;
 }
 
-// the frame being dragged is drawn by its own frame, not by the tiles, so it can move freely
 let dragging: string | null = null;
 const dragListeners = new Set<() => void>();
 export function setDraggingFrame(id: string | null) {
@@ -81,7 +76,6 @@ function drawTile(ctx: CanvasRenderingContext2D, frames: Frame[], ox: number, oy
       if (!it.code || it.h * s < 3) continue;
       const top = y + it.top;
       const lines = codeShape(it.code);
-      // far out a bar per line is finer than a pixel: draw every few lines instead
       const step = Math.max(1, Math.floor(1.5 / (CODE_LINE_H * s)));
       for (let i = 0; i < lines.length; i += step) {
         const l = lines[i];
@@ -93,11 +87,6 @@ function drawTile(ctx: CanvasRenderingContext2D, frames: Frame[], ox: number, oy
   }
 }
 
-/**
- * Below the zoom where code is readable, every file is drawn into map-style tiles: a few dozen fixed-size canvases
- * cover the screen however many files there are, drawn a few at a time and reused while panning and zooming.
- * Sits under the file frames, which turn see-through at these zooms.
- */
 export const TileLayer = memo(function TileLayer({
   positions,
   sizes,
@@ -197,7 +186,6 @@ export const TileLayer = memo(function TileLayer({
     };
   }, [positions, sizes, version, active, tier, skip, store]);
 
-  // inside the viewport, between the folder boxes and the file frames (React Flow stacks nodes by z-index there)
   const viewport = useStore((s) => s.domNode?.querySelector(".react-flow__viewport") ?? null);
   return viewport ? createPortal(<div ref={host} className="tile-layer" aria-hidden />, viewport) : null;
 });

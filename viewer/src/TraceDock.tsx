@@ -12,13 +12,11 @@ const VERB: Record<string, string> = {
   decorated_by: "decorates",
 };
 
-/** The source line `line` (a file line number) of a node, trimmed. */
 function lineOf(n: GNode | undefined, line: number): string {
   if (!n?.source) return "";
   return (n.source.split("\n")[line - n.line] ?? "").trim();
 }
 
-/** A line of code with `name` marked where it appears. */
 function Snippet({ text, name }: { text: string; name: string }) {
   const at = name ? text.indexOf(name) : -1;
   if (at < 0) return <code className="dock-snippet">{text}</code>;
@@ -31,11 +29,6 @@ function Snippet({ text, name }: { text: string; name: string }) {
   );
 }
 
-/**
- * Read one scope at a time: who calls the selected function (with the exact line), its own code with every call
- * numbered in source order, and what it runs in that order. Clicking anything steps to it; back and forward walk
- * the trail. This is the storyline view of a single function.
- */
 export const TraceDock = memo(function TraceDock({
   node,
   byId,
@@ -77,7 +70,6 @@ export const TraceDock = memo(function TraceDock({
     return highlightLater(code, setHtml);
   }, [code]);
   const lineCount = useMemo(() => code.split("\n").length, [code]);
-  // numbers on the lines that make calls, several calls on one line share it
   const marks = useMemo(() => {
     const m = new Map<number, number[]>();
     for (const c of calls) if (c.line >= node.line) (m.get(c.line) ?? m.set(c.line, []).get(c.line)!).push(c.n);

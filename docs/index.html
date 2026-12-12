@@ -24,7 +24,6 @@
     --purple: #a78bfa;
     --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    /* strong ease-out for things entering; plain ease for colour changes */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
   @media (prefers-color-scheme: light) {
@@ -62,7 +61,6 @@
 
   header { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font: 600 16px/1 var(--mono); color: var(--fg); }
-  /* the app's mark: two braces, the second in the accent purple, with the live dot on its corner */
   .logo { position: relative; display: inline-flex; }
   .logo svg { width: 24px; height: 24px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .logo .fg { stroke: var(--fg); }
@@ -88,9 +86,7 @@
   }
   @media (max-width: 560px) { nav a:not(.gh) { display: none; } }
 
-  /* header and hero share a wider frame than the reading column below, so the screenshot can be big */
   .wide { width: min(1160px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
-  /* hero: headline and copy on the left, two actions, then feature tabs above the product screenshot */
   .hero { padding: 72px 0 24px; }
   h1 { margin: 0 0 16px; font-size: clamp(34px, 5.6vw, 56px); line-height: 1.04; letter-spacing: -0.03em; font-weight: 500; max-width: 760px; }
   h1 .soft { color: var(--muted); }
@@ -103,7 +99,6 @@
   }
   .btn:active { transform: scale(0.97); }
   @media (hover: hover) and (pointer: fine) { .btn:hover { opacity: .88; } }
-  /* the command doubles as a copy button: press feedback plus a blurred label swap */
   .cmd {
     display: inline-flex; align-items: center; gap: 10px; height: 40px;
     padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: 10px;
@@ -126,8 +121,6 @@
     .cmd:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   }
 
-  /* the screenshot breaks out of the text column so the code on it stays readable */
-  /* feature tabs: each one swaps the screenshot below, with a short blurred crossfade */
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 56px; border-top: 1px solid var(--line); }
   .tab {
     position: relative; display: flex; flex-direction: column; justify-content: flex-start;
@@ -188,7 +181,6 @@
   footer { display: flex; justify-content: space-between; padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--faint); font-size: 14px; }
   footer a { color: var(--muted); }
 
-  /* motion: the hero settles in once, sections fade up as they scroll in. Transform and opacity only. */
   @media (prefers-reduced-motion: no-preference) {
     .rise { animation: rise 700ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 60ms); }
     @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -314,13 +306,11 @@ codecanvas build -o graph.json   <span class="c"># export the graph</span></pre>
   <footer><span>codecanvas · a live map of your codebase</span><a href="https://github.com/abhinav0git/codecanvas">GitHub</a></footer>
 </main>
 <script>
-  // Sections fade in once as they enter the viewport; without JS everything is simply visible.
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
   }, { rootMargin: "0px 0px -12% 0px" });
   document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
 
-  // Feature tabs swap the screenshot; arrow keys move between tabs.
   const tabs = [...document.querySelectorAll(".tab")];
   const shots = [...document.querySelectorAll(".shots img")];
   const pick = (i) => {
@@ -338,7 +328,6 @@ codecanvas build -o graph.json   <span class="c"># export the graph</span></pre>
   });
   pick(0);
 
-  // Copy the command; the label swaps to "Copied" and back.
   document.querySelectorAll("[data-copy]").forEach((btn) => {
     let t;
     btn.addEventListener("click", async () => {

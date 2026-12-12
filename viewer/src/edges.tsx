@@ -5,25 +5,19 @@ import type { Pt, Side } from "./route";
 
 export type TrunkLabel = { at: Pt; side: Side; text: string; count: number };
 
-/** A connection drawn from a precomputed path in canvas coordinates (routing is done outside React Flow). */
 export type Line = {
   id: string;
   d: string;
   className: string;
-  /** frames the line belongs to: it is drawn while any of them is rendered */
   frames: string[];
-  /** arrowhead marker key, see MARKERS */
   marker?: string;
   width?: number;
-  /** bundles carry a label where they leave and where they arrive */
   labels?: [TrunkLabel, TrunkLabel];
   onOpen?: () => void;
-  /** bundles: shown on hover when zoomed far out, e.g. "server.py → graph.py" */
   title?: string;
   count?: number;
 };
 
-/** Labels only appear once text is readable. */
 const LABEL_ZOOM = 0.45;
 
 const MARKERS = ["calls", "instantiates", "references", "inherits", "decorated_by", "imports", "missing", "trunk", "in", "out"];
@@ -35,12 +29,9 @@ const ANCHOR: Record<Side, string> = {
   b: "translate(-50%, 6px)",
 };
 
-/** Length of one dash plus gap in the flowing trace (styles.css `.hl.flow`). */
 const DASH_PERIOD = 16;
 
 const Path = memo(function Path({ line }: { line: Line }) {
-  // lines into the traced card share their last stretch: line the dashes up from the end, or two overlapping
-  // dashed lines with different phases fill each other's gaps and read as one solid line
   const ref = useRef<SVGPathElement>(null);
   const alignEnd = line.className.includes(" flow") && line.className.includes("dir-in");
   useLayoutEffect(() => {
@@ -57,7 +48,6 @@ const Path = memo(function Path({ line }: { line: Line }) {
         className="react-flow__edge-path"
         d={line.d}
         fill="none"
-        // the canvas scales with a CSS transform, which vector-effect cannot undo: far out, widths are multiplied back
         style={line.width ? { strokeWidth: `calc(${line.width}px * var(--inv-zoom, 1))` } : undefined}
         markerEnd={line.marker ? `url(#cc-m-${line.marker})` : undefined}
       />
@@ -83,10 +73,6 @@ const Labels = memo(function Labels({ line }: { line: Line }) {
   );
 });
 
-/**
- * Every connection line in one SVG inside the canvas viewport. The paths are precomputed, so drawing them
- * outside React Flow's edge system keeps them steady while cards mount and unmount, and costs one element per line.
- */
 export const LineLayer = memo(function LineLayer({ lines, hover }: { lines: Line[]; hover: boolean }) {
   const showLabels = useStore((s) => s.transform[2] >= LABEL_ZOOM);
   const [over, setOver] = useState<{ line: Line; x: number; y: number } | null>(null);

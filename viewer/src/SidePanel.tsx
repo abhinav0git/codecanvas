@@ -3,7 +3,6 @@ import { DepList, type NameOf } from "./GroupPanel";
 import type { Dep } from "./levels";
 import type { GEdge, GNode } from "./types";
 
-
 type Props = {
   node: GNode;
   byId: Map<string, GNode>;
@@ -15,7 +14,6 @@ type Props = {
   onSelect: (id: string) => void;
   onTrace: () => void;
   onClose: () => void;
-  /** For a file: the other files it depends on and that depend on it. */
   fileDeps?: { uses: Dep[]; usedBy: Dep[] } | null;
   nameOf?: NameOf;
   onPick?: (id: string) => void;
@@ -196,13 +194,11 @@ export function SidePanel({ node, byId, incoming, outgoing, root, editor, onEdit
   );
 }
 
-/** File path for whole-file nodes, qualified name for everything else. */
 function displayName(n: GNode | undefined, id: string): string {
   if (!n) return id;
   return n.kind === "module" ? n.file : n.qualname;
 }
 
-/** Lists every connection carried by one file-to-file bundle. */
 export function BundlePanel({ from, to, edges, byId, onSelect, onClose }: {
   from?: GNode;
   to?: GNode;

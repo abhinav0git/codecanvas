@@ -1,5 +1,3 @@
-"""Data structures shared by language adapters, the graph builder and the server."""
-
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -7,7 +5,6 @@ from dataclasses import asdict, dataclass, field
 
 @dataclass
 class Node:
-    """One chunk of code shown as a card (or a frame for modules and classes)."""
 
     id: str
     kind: str
@@ -26,13 +23,11 @@ class Node:
     unresolved: int = 0
 
     def to_dict(self) -> dict:
-        """Return the node as a plain JSON-serialisable dict."""
         return asdict(self)
 
 
 @dataclass
 class Ref:
-    """A raw reference found in source, resolved to an edge later."""
 
     src: str
     kind: str
@@ -43,7 +38,6 @@ class Ref:
 
 @dataclass
 class Scope:
-    """Names visible in one module, class or function body."""
 
     id: str
     kind: str
@@ -58,7 +52,6 @@ class Scope:
 
 @dataclass
 class ClassInfo:
-    """Members and raw base-class references of one class."""
 
     id: str
     members: dict[str, str] = field(default_factory=dict)
@@ -67,7 +60,6 @@ class ClassInfo:
 
 @dataclass
 class FileFacts:
-    """Everything one adapter extracted from one file, before cross-file resolution."""
 
     path: str
     module: str
