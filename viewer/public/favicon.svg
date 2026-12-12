@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .fg { stroke: #15171c; }
+    .acc { stroke: #8257e6; }
+    @media (prefers-color-scheme: dark) {
+      .fg { stroke: #e7e9ee; }
+      .acc { stroke: #a78bfa; }
+    }
+  </style>
+  <path class="fg" d="M10 4C7.5 4 7.5 5 7.5 7V9.5C7.5 11 6.5 12 5 12C6.5 12 7.5 13 7.5 14.5V17C7.5 19 7.5 20 10 20"/>
+  <path class="acc" d="M17 4C14.5 4 14.5 5 14.5 7V9.5C14.5 11 13.5 12 12 12C13.5 12 14.5 13 14.5 14.5V17C14.5 19 14.5 20 17 20"/>
+</svg>

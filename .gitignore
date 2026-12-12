@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+.codecanvas/
+viewer/node_modules/
+dist/
