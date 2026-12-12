@@ -923,7 +923,7 @@ function Canvas() {
 
   // storyline: trace dock, numbered calls, flows ------------------------------------------------------
   const idx = useMemo(() => indexEdges(graph?.edges ?? EMPTY_EDGES), [graph]);
-  const entries = useMemo(() => (graph ? entryPoints(graph.nodes, idx) : []), [graph, idx]);
+  const entries = useMemo(() => (graph ? entryPoints(graph.nodes, idx, byId, hubs) : []), [graph, idx, byId, hubs]);
   const traceable = useCallback((id: string | null) => {
     const k = id ? byId.get(id)?.kind : undefined;
     return !!k && k !== "module" && k !== "missing" && k !== "imports";

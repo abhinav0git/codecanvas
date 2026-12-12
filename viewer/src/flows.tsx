@@ -113,7 +113,9 @@ export function FlowsMenu({
                       }}
                     >
                       <span className="flows-name">{e.label}</span>
-                      <span className="flows-file">{e.file}</span>
+                      <span className="flows-file">
+                        {e.file} · {e.steps} steps
+                      </span>
                     </button>
                   </div>
                 ))}
