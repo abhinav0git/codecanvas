@@ -1,5 +1,3 @@
-"""Loading and writing `.codecanvas.toml`."""
-
 from __future__ import annotations
 
 import tomllib
@@ -41,7 +39,6 @@ DEFAULT_ENTRYPOINT_DECORATORS = [
 
 @dataclass
 class Config:
-    """Effective settings for one repo."""
 
     root: Path
     include: list[str] = field(default_factory=lambda: ["."])
@@ -51,17 +48,14 @@ class Config:
 
     @property
     def state_dir(self) -> Path:
-        """Return the per-repo state directory."""
         return self.root / STATE_DIR
 
     @property
     def all_excludes(self) -> list[str]:
-        """Return default excludes plus the user's excludes."""
         return DEFAULT_EXCLUDE + self.exclude
 
 
 def detect_source_roots(root: Path) -> list[str]:
-    """Return source roots for module naming: `src` when it holds packages, plus the repo root."""
     roots = ["."]
     src = root / "src"
     if src.is_dir() and any((p / "__init__.py").exists() for p in src.iterdir() if p.is_dir()):
@@ -70,7 +64,6 @@ def detect_source_roots(root: Path) -> list[str]:
 
 
 def load_config(root: Path) -> Config:
-    """Read `.codecanvas.toml` under root, falling back to detected defaults."""
     root = root.resolve()
     cfg = Config(root=root, source_roots=detect_source_roots(root))
     path = root / CONFIG_NAME
@@ -85,7 +78,6 @@ def load_config(root: Path) -> Config:
 
 
 def write_default_config(root: Path) -> Path:
-    """Write a starter `.codecanvas.toml` and return its path."""
     roots = detect_source_roots(root)
     body = f"""[codecanvas]
 # Paths (dirs, files or globs) to scan, relative to this file.

@@ -8,9 +8,6 @@ const PAD = 8;
 
 type Props = { rects: Rect[]; active?: string | null; ids: string[] };
 
-/**
- * Canvas minimap: file frames are drawn once per layout change; panning only moves the viewport box.
- */
 export function Minimap({ rects, ids, active }: Props) {
   const rf = useReactFlow();
   const canvas = useRef<HTMLCanvasElement>(null);

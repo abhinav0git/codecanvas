@@ -1,5 +1,3 @@
-"""Incremental graph building and graph diffing."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -14,7 +12,6 @@ from .model import FileFacts
 
 
 class Builder:
-    """Keeps per-file facts across rebuilds and re-parses only files whose content changed."""
 
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
@@ -23,7 +20,6 @@ class Builder:
         self.version = 0
 
     def scan(self) -> list[str]:
-        """Re-read the repo and return the paths whose facts were added, changed or removed."""
         paths = discover(self.cfg, lang.extensions())
         changed = []
         for rel in paths:
@@ -56,7 +52,6 @@ class Builder:
         return changed
 
     def graph(self) -> dict:
-        """Resolve all current facts into a graph dict."""
         nodes: list[dict] = []
         edges: list[dict] = []
         stats: dict[str, dict] = {}
@@ -89,7 +84,6 @@ def _by_id(items: list[dict]) -> dict[str, dict]:
 
 
 def diff(old: dict, new: dict) -> dict:
-    """Return the patch that turns graph `old` into graph `new`."""
     patch: dict = {
         "from_version": old["version"],
         "version": new["version"],
@@ -106,7 +100,6 @@ def diff(old: dict, new: dict) -> dict:
 
 
 def patch_is_empty(patch: dict) -> bool:
-    """Return whether a patch changes no nodes or edges."""
     if patch["files_changed"]:
         return False
     return not any(patch[f"{op}_{key}"] for op in ("added", "removed", "changed") for key in ("nodes", "edges"))

@@ -1,5 +1,3 @@
-"""Python adapter: splits files into chunks with `ast` and resolves references across modules."""
-
 from __future__ import annotations
 
 import ast
@@ -19,7 +17,6 @@ MAX_EXTERNAL = 40
 
 
 def module_name(rel: str, source_roots: list[str]) -> str:
-    """Return the dotted module name of a repo-relative `.py` path."""
     path = rel[:-3] if rel.endswith(".py") else rel
     roots = sorted((r.removeprefix("./").rstrip("/") for r in source_roots), key=len, reverse=True)
     for root in roots:
@@ -35,7 +32,6 @@ def module_name(rel: str, source_roots: list[str]) -> str:
 
 
 def dotted(expr: ast.AST) -> list[str] | None:
-    """Return `a.b.c` as ["a", "b", "c"] when the expression is a pure name chain, else None."""
     parts = []
     while isinstance(expr, ast.Attribute):
         parts.append(expr.attr)
@@ -47,7 +43,6 @@ def dotted(expr: ast.AST) -> list[str] | None:
 
 
 def _is_main_guard(stmt: ast.If) -> bool:
-    """Return whether an `if` statement is `if __name__ == "__main__"`."""
     test = stmt.test
     if not (isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)):
         return False
@@ -58,7 +53,6 @@ def _is_main_guard(stmt: ast.If) -> bool:
 
 
 def _assigned_names(target: ast.AST) -> list[str] | None:
-    """Return plain names bound by an assignment target, or None when it binds attributes/subscripts."""
     if isinstance(target, ast.Name):
         return [target.id]
     if isinstance(target, (ast.Tuple, ast.List)):
@@ -73,7 +67,6 @@ def _assigned_names(target: ast.AST) -> list[str] | None:
 
 
 class _LocalCollector(ast.NodeVisitor):
-    """Collects names bound inside one function body, without entering nested scopes."""
 
     def __init__(self) -> None:
         self.stored: set[str] = set()
@@ -107,7 +100,6 @@ class _LocalCollector(ast.NodeVisitor):
 
 
 class _BodyWalker(ast.NodeVisitor):
-    """Turns names, attribute chains and calls in a body into raw refs attributed to one node."""
 
     def __init__(self, ex: "_FileExtractor", src: str, scope: Scope) -> None:
         self.ex = ex
@@ -163,7 +155,6 @@ class _BodyWalker(ast.NodeVisitor):
 
 
 class _FileExtractor:
-    """Builds FileFacts for one Python file."""
 
     def __init__(self, rel: str, text: str, module: str, cfg: Config) -> None:
         self.rel = rel
@@ -182,14 +173,11 @@ class _FileExtractor:
         )
         self.import_stmts: list[ast.stmt] = []
 
-    # helpers -----------------------------------------------------------------------------------
 
     def segment(self, start: int, end: int) -> str:
-        """Return source lines start..end (1-based, inclusive)."""
         return "\n".join(self.lines[start - 1 : end])
 
     def unique_id(self, base: str) -> str:
-        """Return base, suffixed with #n when an earlier node already uses it."""
         ids = {n.id for n in self.facts.nodes}
         if base not in ids:
             return base
@@ -199,7 +187,6 @@ class _FileExtractor:
         return f"{base}#{n}"
 
     def qual_of(self, parent: str) -> str:
-        """Return the qualname prefix for children of a parent node id."""
         if parent == self.module:
             return ""
         return parent.split(":", 1)[1].split("#")[0] + "."
@@ -210,12 +197,10 @@ class _FileExtractor:
         return node
 
     def walk(self, tree: ast.AST | list, src: str, scope: Scope) -> None:
-        """Collect refs from an expression or statement list into src."""
         walker = _BodyWalker(self, src, scope)
         for item in tree if isinstance(tree, list) else [tree]:
             walker.visit(item)
 
-    # entry -------------------------------------------------------------------------------------
 
     def run(self) -> FileFacts:
         mod = self.add_node(
@@ -251,7 +236,6 @@ class _FileExtractor:
             )
         return self.facts
 
-    # module level ------------------------------------------------------------------------------
 
     def module_body(self, stmts: list[ast.stmt], scope: Scope) -> None:
         for st in stmts:
@@ -299,7 +283,6 @@ class _FileExtractor:
                 self.walk(st, self.module, scope)
 
     def assign(self, st: ast.Assign | ast.AnnAssign, scope: Scope) -> bool:
-        """Create constant/variable nodes for a module-level assignment; return False if not a plain one."""
         targets = st.targets if isinstance(st, ast.Assign) else [st.target]
         names: list[str] = []
         for t in targets:
@@ -340,7 +323,6 @@ class _FileExtractor:
             self.walk(st.value, src_id or self.module, scope)
         return True
 
-    # definitions -------------------------------------------------------------------------------
 
     def _decorator_name(self, dec: ast.expr) -> str:
         target = dec.func if isinstance(dec, ast.Call) else dec
@@ -501,7 +483,6 @@ class _FileExtractor:
 
 
 class _Resolver:
-    """Resolves raw refs of all Python files into edges."""
 
     def __init__(self, facts: list[FileFacts]) -> None:
         self.modules = {f.module: f for f in facts}
@@ -520,10 +501,8 @@ class _Resolver:
         self.stats: Counter = Counter()
         self._bases: dict[str, list[str]] = {}
 
-    # lookups -----------------------------------------------------------------------------------
 
     def resolve_path(self, parts: list[str], depth: int = 0) -> tuple[str, str | None]:
-        """Resolve a fully-qualified dotted path to (status, target)."""
         if depth > MAX_IMPORT_DEPTH or not parts or not parts[0]:
             return "unknown", None
         for i in range(len(parts), 0, -1):
@@ -554,7 +533,6 @@ class _Resolver:
         return "missing", f"{f.module}.{'.'.join(rest)}"
 
     def descend(self, node_id: str, rest: list[str] | tuple[str, ...]) -> tuple[str, str]:
-        """Walk attribute parts through class members; stop at the deepest known node."""
         current = node_id
         for attr in rest:
             if self.nodes[current].kind != "class":
@@ -577,7 +555,6 @@ class _Resolver:
         return self._bases[class_id]
 
     def class_member(self, class_id: str, name: str, seen: set[str] | None = None) -> str | None:
-        """Return the node id of a class member, searching base classes depth-first."""
         info = self.classes.get(class_id)
         if info is None:
             return None
@@ -594,7 +571,6 @@ class _Resolver:
         return None
 
     def resolve_ref(self, ref: Ref) -> tuple[str, str | None]:
-        """Resolve a raw ref through its scope chain to (status, target)."""
         parts = list(ref.parts)
         first = parts[0]
         scope = self.scopes.get(ref.scope)
@@ -628,7 +604,6 @@ class _Resolver:
             return "builtin", None
         return "unknown", None
 
-    # edges -------------------------------------------------------------------------------------
 
     def add_edge(self, src: str, target: str, kind: str, line: int, resolution: str) -> None:
         key = f"{kind}|{src}|{target}"
@@ -711,15 +686,12 @@ class _Resolver:
 
 
 class PythonAdapter:
-    """Language adapter for `.py` files."""
 
     name = "python"
     extensions = {".py"}
 
     def extract(self, rel: str, text: str, cfg: Config) -> FileFacts:
-        """Split one file into nodes, scopes and raw refs."""
         return _FileExtractor(rel, text, module_name(rel, cfg.source_roots), cfg).run()
 
     def resolve(self, facts: list[FileFacts]) -> tuple[list[dict], list[dict], dict]:
-        """Resolve refs across all Python files into node dicts, edge dicts and call stats."""
         return _Resolver(facts).run()

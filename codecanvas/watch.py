@@ -1,5 +1,3 @@
-"""File watching with debounce: filesystem events trigger an incremental rebuild."""
-
 from __future__ import annotations
 
 import os
@@ -17,7 +15,6 @@ DEBOUNCE_SECONDS = 0.3
 
 
 class _Handler(FileSystemEventHandler):
-    """Marks the repo dirty when a relevant file or directory changes."""
 
     def __init__(self, root: str, dirty: threading.Event) -> None:
         self.root = root
@@ -41,7 +38,6 @@ class _Handler(FileSystemEventHandler):
 
 
 def start_watcher(state, on_patch: Callable[[dict], None]) -> Observer:
-    """Start watching the repo; rebuilds run on a background thread after events settle."""
     dirty = threading.Event()
     root = str(state.cfg.root)
     observer = Observer()
@@ -59,7 +55,7 @@ def start_watcher(state, on_patch: Callable[[dict], None]) -> Observer:
                     break
             try:
                 patch = state.rebuild()
-            except Exception as exc:  # keep watching even if one rebuild fails
+            except Exception as exc:
                 print(f"  rebuild failed: {type(exc).__name__}: {exc}")
                 continue
             if patch is not None:

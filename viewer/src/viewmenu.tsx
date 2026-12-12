@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-/**
- * One toolbar control for the camera and the layout: clicking Fit fits the view, the arrow opens the other choices.
- */
 export function ViewMenu({ onFit, onRelayout, fitLabel }: { onFit: () => void; onRelayout: () => void; fitLabel: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);

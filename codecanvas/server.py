@@ -1,5 +1,3 @@
-"""Local HTTP server: viewer assets, graph API, SSE patch stream and saved layout."""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +21,6 @@ HEARTBEAT_SECONDS = 15
 
 
 class State:
-    """Shared graph state plus the set of connected SSE clients."""
 
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
@@ -35,7 +32,6 @@ class State:
         self.graph_json = json.dumps(self.graph).encode()
 
     def rebuild(self) -> dict | None:
-        """Rescan the repo; broadcast and return the patch when anything changed."""
         with self.lock:
             changed = self.builder.scan()
             if not changed:
@@ -59,11 +55,6 @@ class State:
     @property
     def stories_dir(self) -> Path:
         return self.cfg.state_dir / "stories"
-
-
-# saved stories ------------------------------------------------------------------------------------
-# A story is an ordered list of steps through the code, saved as plain JSON in .codecanvas/stories/ so a team can
-# commit and share it. The file name is a slug of the title; the title itself lives inside the file.
 
 
 def story_file(stories_dir: Path, title: str) -> Path | None:
@@ -199,7 +190,6 @@ def make_handler(state: State) -> type[BaseHTTPRequestHandler]:
 
 
 def serve(cfg: Config, host: str, port: int, watch: bool, open_browser: bool) -> int:
-    """Build the graph, start the watcher and serve until interrupted."""
     sys.stdout.reconfigure(line_buffering=True)
     started = time.time()
     state = State(cfg)

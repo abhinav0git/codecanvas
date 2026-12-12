@@ -3,10 +3,8 @@ import type { Rect } from "./types";
 export type Side = "l" | "r" | "t" | "b";
 export type Pt = { x: number; y: number };
 
-/** Clearance kept between a line and any card. */
 export const CLEAR = 7;
 const BEND_COST = 40;
-/** Search budget per route; beyond it a simple fallback path is used instead of freezing the page. */
 const MAX_EXPANSIONS = 40000;
 const DIRS: Pt[] = [
   { x: 1, y: 0 },
@@ -71,11 +69,8 @@ class Heap {
 }
 
 export type RouterOptions = {
-  /** clearance kept around obstacles */
   clear?: number;
-  /** add grid lines through obstacle centres (needed for card side-centre ports) */
   centres?: boolean;
-  /** >1 trades optimality for speed on big grids */
   greed?: number;
 };
 
@@ -90,11 +85,6 @@ function lowerBound(values: number[], v: number): number {
   return lo;
 }
 
-/**
- * Orthogonal router: lines run on a sparse grid made of the gaps around obstacles, so they never cross one;
- * A* with a bend penalty keeps them short and simple. Used per frame (cards as obstacles) and for the
- * whole canvas (frames as obstacles).
- */
 export class FrameRouter {
   private xs: number[];
   private ys: number[];
@@ -129,21 +119,18 @@ export class FrameRouter {
     this.vOk = new Uint8Array(nx * ny).fill(1);
     for (let j = 0; j < ny; j++) this.hOk[j * nx + nx - 1] = 0;
     for (let i = 0; i < nx; i++) this.vOk[(ny - 1) * nx + i] = 0;
-    // rasterise each (inflated) obstacle onto the grid: block every segment that enters its interior
     for (const o of obstacles) {
       const left = o.x - c + 0.5;
       const right = o.x + o.w + c - 0.5;
       const top = o.y - c + 0.5;
       const bottom = o.y + o.h + c - 0.5;
       const i0 = lowerBound(xs, left);
-      const i1 = lowerBound(xs, right) - 1; // xs strictly inside: i0..i1
+      const i1 = lowerBound(xs, right) - 1;
       const j0 = lowerBound(ys, top);
       const j1 = lowerBound(ys, bottom) - 1;
-      // horizontal segments on rows inside the obstacle that overlap it
       for (let j = j0; j <= j1; j++) {
         for (let i = Math.max(0, i0 - 1); i <= i1 && i < nx - 1; i++) this.hOk[j * nx + i] = 0;
       }
-      // vertical segments on columns inside the obstacle that overlap it
       for (let i = i0; i <= i1; i++) {
         for (let j = Math.max(0, j0 - 1); j <= j1 && j < ny - 1; j++) this.vOk[j * nx + i] = 0;
       }
@@ -160,7 +147,6 @@ export class FrameRouter {
     return i < values.length && values[i] === r ? i : -1;
   }
 
-  /** Grid coordinate nearest to v within [lo, hi] on one axis (for ports that were not known up front). */
   snap(axis: "x" | "y", v: number, lo: number, hi: number): number | null {
     const values = axis === "x" ? this.xs : this.ys;
     let best: number | null = null;
@@ -170,7 +156,6 @@ export class FrameRouter {
     return best;
   }
 
-  /** Route from a point on one obstacle side to a point on another; endpoints must lie on grid lines once stepped out. */
   route(a: Pt, aSide: Side, b: Pt, bSide: Side): Pt[] {
     const c = this.clear;
     const na = normal(aSide);
@@ -190,7 +175,7 @@ export class FrameRouter {
     const goal = jb * nx + ib;
     if (start === goal) return [a, sa, b];
     const startDir = SIDE_DIR[aSide];
-    const goalDir = SIDE_DIR[bSide] ^ 1; // arriving towards the obstacle
+    const goalDir = SIDE_DIR[bSide] ^ 1;
     const round = ++this.round;
     const { dist, prev, stamp } = this;
     const get = (s: number) => (stamp[s] === round ? dist[s] : Infinity);
@@ -225,7 +210,7 @@ export class FrameRouter {
       const i = k % nx;
       const j = (k - i) / nx;
       for (let nd = 0; nd < 4; nd++) {
-        if (nd === (d ^ 1)) continue; // no U-turns
+        if (nd === (d ^ 1)) continue;
         let nk = -1;
         let len = 0;
         if (nd === 0) {
@@ -264,7 +249,6 @@ export class FrameRouter {
   }
 }
 
-/** Drops points that sit in the middle of a straight run. */
 export function simplify(pts: Pt[]): Pt[] {
   const out: Pt[] = [];
   for (const p of pts) {
@@ -283,7 +267,6 @@ export function simplify(pts: Pt[]): Pt[] {
   return out;
 }
 
-/** Shifts the inner segments of a route sideways so parallel lines in one gap do not sit on top of each other. */
 export function nudge(pts: Pt[], offset: number): Pt[] {
   if (pts.length < 4 || !offset) return pts;
   const out = pts.map((p) => ({ ...p }));
@@ -306,7 +289,6 @@ export function nudge(pts: Pt[], offset: number): Pt[] {
   return out;
 }
 
-/** SVG path through orthogonal points with rounded corners. */
 export function roundedPath(pts: Pt[], radius = 8): string {
   if (pts.length < 2) return "";
   let d = `M${pts[0].x},${pts[0].y}`;
@@ -325,9 +307,7 @@ export function roundedPath(pts: Pt[], radius = 8): string {
   return `${d} L${last.x},${last.y}`;
 }
 
-/** Smooth curve between two frame-edge ports that leaves and enters along each side's normal. */
 export function trunkPath(a: Pt, aSide: Side, b: Pt, bSide: Side): string {
-  // right angles, like every routed line: out from a, across, then in to b (a stand-in until the bundle is routed)
   const na = normal(aSide);
   const nb = normal(bSide);
   const ax = a.x + na.x * 24;
@@ -339,7 +319,6 @@ export function trunkPath(a: Pt, aSide: Side, b: Pt, bSide: Side): string {
   return roundedPath(pts, 14);
 }
 
-/** Small deterministic offset in [-2, 2] * step, from a string. */
 export function laneOffset(key: string, step = 2.5): number {
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;

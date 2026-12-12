@@ -2,9 +2,7 @@ import { useReactFlow, useStore } from "@xyflow/react";
 import { memo, useMemo } from "react";
 import type { GEdge, GNode, Rect } from "./types";
 
-/** Most chips shown at once; the rest are reachable from the side panel. */
 const MAX_CHIPS = 24;
-/** Distance kept from the canvas edge. */
 const INSET = 18;
 const CHIP_H = 26;
 const CHIP_W = 170;
@@ -12,10 +10,6 @@ const CHIP_W = 170;
 type Target = { id: string; name: string; dir: "in" | "out" | "both"; rect: Rect };
 type Chip = Target & { x: number; y: number; angle: number; edge: "l" | "r" | "t" | "b" };
 
-/**
- * When the traced item connects to cards that are off screen, a chip pins to the canvas edge in the direction of
- * each one, with its name; clicking it flies the camera there. Without this a traced line just runs off the edge.
- */
 export const OffscreenPointers = memo(function OffscreenPointers({
   focus,
   edges,
@@ -55,12 +49,10 @@ export const OffscreenPointers = memo(function OffscreenPointers({
   );
   if (!view || !targets.length) return null;
   const [tx, ty, z] = view.t;
-  // the details panel covers the right of the canvas: treat its left edge as the canvas edge
   const panel = document.querySelector(".panel")?.getBoundingClientRect();
   const stage = document.querySelector(".stage")?.getBoundingClientRect();
   const right = panel && stage ? Math.min(view.w, panel.left - stage.left) : view.w;
   const W = right;
-  // the trace dock covers the bottom: treat its top edge as the canvas edge
   const dock = document.querySelector(".dock")?.getBoundingClientRect();
   const H = dock && stage ? Math.min(view.h, dock.top - stage.top) : view.h;
   const cx = W / 2;
@@ -78,7 +70,6 @@ export const OffscreenPointers = memo(function OffscreenPointers({
     const py = sy + sh / 2;
     const dx = px - cx;
     const dy = py - cy;
-    // where the ray from the centre toward the card meets the inset canvas border
     const kx = dx === 0 ? Infinity : (dx > 0 ? W - INSET - CHIP_W / 2 - cx : cx - INSET - CHIP_W / 2) / Math.abs(dx);
     const ky = dy === 0 ? Infinity : (dy > 0 ? H - INSET - CHIP_H / 2 - cy : cy - INSET - CHIP_H / 2 - 44) / Math.abs(dy);
     const k = Math.min(kx, ky);
@@ -89,19 +80,15 @@ export const OffscreenPointers = memo(function OffscreenPointers({
     }
     chips.push({ ...t, x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx), edge });
   }
-  // spread chips on the same edge so they never overlap
   for (const edge of ["l", "r", "t", "b"] as const) {
     const row = chips.filter((c) => c.edge === edge);
     const vertical = edge === "l" || edge === "r";
     const key = vertical ? "y" : "x";
     const gap = vertical ? CHIP_H + 6 : CHIP_W + 8;
     row.sort((a, b) => a[key] - b[key]);
-    // the legend button sits at the top left
     const min = vertical ? INSET + CHIP_H / 2 + (edge === "l" ? 44 : 0) : INSET + CHIP_W / 2 + (edge === "t" ? 150 : 0);
     if (row.length && row[0][key] < min) row[0][key] = min;
     for (let i = 1; i < row.length; i++) if (row[i][key] < row[i - 1][key] + gap) row[i][key] = row[i - 1][key] + gap;
-    // pushed past the far end: shift the whole row back
-    // the zoom buttons sit at the bottom left
     const max = vertical ? H - INSET - CHIP_H / 2 - (edge === "l" && !dock ? 96 : 0) : W - INSET - CHIP_W / 2;
     const over = row.length ? row[row.length - 1][key] - max : 0;
     if (over > 0) for (const c of row) c[key] -= over;

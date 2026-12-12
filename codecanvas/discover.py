@@ -1,5 +1,3 @@
-"""Finding the source files a repo's graph is built from."""
-
 from __future__ import annotations
 
 import os
@@ -14,13 +12,11 @@ GLOB_CHARS = set("*?[")
 
 
 def matches(rel: str, pattern: str) -> bool:
-    """Return whether a posix relative path matches a glob, where `**/` also matches zero directories."""
     pattern = pattern.removeprefix("./")
     return fnmatch(rel, pattern) or fnmatch("/" + rel, pattern) or fnmatch(rel, pattern.removeprefix("**/"))
 
 
 def included(rel: str, include: list[str]) -> bool:
-    """Return whether a path falls under one of the include entries (dir prefix, file or glob)."""
     for entry in include:
         entry = entry.removeprefix("./").rstrip("/")
         if entry in ("", "."):
@@ -34,7 +30,6 @@ def included(rel: str, include: list[str]) -> bool:
 
 
 def _git_files(root: Path) -> list[str] | None:
-    """Return tracked and untracked-but-not-ignored files under root, or None outside git."""
     try:
         out = subprocess.run(
             ["git", "ls-files", "-co", "--exclude-standard", "-z"],
@@ -48,7 +43,6 @@ def _git_files(root: Path) -> list[str] | None:
 
 
 def _walk_files(root: Path) -> list[str]:
-    """Return every file under root, skipping well-known dependency and build directories."""
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -59,7 +53,6 @@ def _walk_files(root: Path) -> list[str]:
 
 
 def discover(cfg: Config, extensions: set[str]) -> list[str]:
-    """Return sorted repo-relative posix paths of source files to analyse."""
     files = _git_files(cfg.root)
     if files is None:
         files = _walk_files(cfg.root)

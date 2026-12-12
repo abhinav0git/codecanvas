@@ -1,14 +1,12 @@
 import { CODE_CHAR_W, CODE_LINE_H, dedent } from "./code";
 import type { GEdge, GNode, Rect, XY } from "./types";
 
-/** Gaps wide enough for routed lines to pass between cards. */
 const GAP_X = 32;
 const GAP_Y = 16;
 const PAD = 16;
 const FILE_HEAD = 54;
 const CLASS_HEAD = 40;
 const FILE_COL_H = 1600;
-/** Tallest column in a big file; columns grow up to this so the frame stays roughly screen-shaped. */
 const FILE_COL_MAX = 6400;
 const FRAME_ASPECT = 1.6;
 const CLASS_COL_H = 1400;
@@ -20,13 +18,10 @@ const CARD_PAD_X = 24;
 const CARD_HEAD_H = 8 + 22 + 6;
 const CARD_PAD_B = 10;
 
-/** Longest code shown on a canvas card; the side panel always has the whole source. */
 export const MAX_CARD_LINES = 160;
-/** Constants and module variables are mostly data: a short preview says enough. */
 const MAX_DATA_LINES = 24;
 const MORE_H = 20;
 
-/** Code shown on a card: the chunk's source, dedented and cut to a readable length, plus how many lines were cut. */
 export function cardCode(n: GNode): { code: string; more: number } {
   const lines = dedent(n.source || n.signature || n.qualname).split("\n");
   const max = n.kind === "constant" || n.kind === "variable" ? MAX_DATA_LINES : MAX_CARD_LINES;
@@ -34,7 +29,6 @@ export function cardCode(n: GNode): { code: string; more: number } {
   return { code: lines.slice(0, max).join("\n"), more: lines.length - max };
 }
 
-/** Card size from its code: width follows the longest line (clamped), height fits every shown line. */
 export function cardSize(n: GNode, note = false): { w: number; h: number } {
   const { code, more } = cardCode(n);
   const lines = code.split("\n");
@@ -44,10 +38,6 @@ export function cardSize(n: GNode, note = false): { w: number; h: number } {
   return { w, h };
 }
 
-/**
- * Middle of the row that shows file line `line` on a card drawn at `rect`, or null when that line is not on the card
- * (before the definition, or cut off by the shown-lines limit). Lines start where the card's code starts.
- */
 export function cardRowY(n: GNode, rect: { y: number }, line: number): number | null {
   const k = line - n.line;
   if (k < 0) return null;
@@ -56,10 +46,8 @@ export function cardRowY(n: GNode, rect: { y: number }, line: number): number | 
   return rect.y + CARD_HEAD_H + k * CODE_LINE_H + CODE_LINE_H / 2;
 }
 
-/** Width of a card without layout context (missing references, fallbacks). */
 export const CARD_W = CARD_MIN_W;
 
-/** Id of the module or class frame that a node is drawn inside. */
 export function frameParent(n: GNode, byId: Map<string, GNode>): string | null {
   let p = n.parent;
   while (p) {
@@ -71,12 +59,10 @@ export function frameParent(n: GNode, byId: Map<string, GNode>): string | null {
   return byId.has(n.module) ? n.module : null;
 }
 
-/** Class body shown at the top of a class frame: everything except the `class` line and its methods. */
 export function classBody(cls: GNode, members: GNode[]): string {
   const lines = cls.source.split("\n");
   const skip = new Set<number>();
   for (const m of members) for (let l = m.line; l <= m.end_line; l++) skip.add(l - cls.line);
-  // drop decorators and the `class X(...):` line itself (possibly spanning several lines)
   let start = 0;
   while (start < lines.length && !/^\s*class\s/.test(lines[start])) start++;
   while (start < lines.length && !lines[start].trimEnd().endsWith(":")) start++;
@@ -92,16 +78,13 @@ export function classBody(cls: GNode, members: GNode[]): string {
 }
 
 export type FrameLayout = {
-  /** header height of each class frame (class line plus its body code) */
   classHead: Map<string, number>;
-  /** body code shown in each class frame */
   classCode: Map<string, string>;
   size: Map<string, { w: number; h: number }>;
   rel: Map<string, XY>;
   container: Map<string, string>;
 };
 
-/** Flows each frame's members top-to-bottom in source order, wrapping into columns; sizes cover frames and cards. */
 export function layoutFrames(nodes: GNode[], notes: Set<string> = new Set()): FrameLayout {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const children = new Map<string, GNode[]>();
@@ -133,7 +116,6 @@ export function layoutFrames(nodes: GNode[], notes: Set<string> = new Set()): Fr
       classHead.set(id, head);
       classCode.set(id, code);
     }
-    // sizes first, so a big file can choose a column height that makes it about screen-shaped
     const sizes = new Map<string, { w: number; h: number }>();
     for (const item of items) sizes.set(item.id, item.kind === "class" ? lay(item.id, false) : cardSize(item, notes.has(item.id)));
     let colMax = isFile ? FILE_COL_H : CLASS_COL_H;
@@ -152,7 +134,6 @@ export function layoutFrames(nodes: GNode[], notes: Set<string> = new Set()): Fr
     let colW = 0;
     let maxH = 0;
     let column: string[] = [];
-    // cards in one column share its width: aligned edges look tidier and keep the line router's grid small
     const closeColumn = () => {
       for (const cid of column) size.set(cid, { w: colW, h: size.get(cid)!.h });
       column = [];
@@ -184,7 +165,6 @@ export function layoutFrames(nodes: GNode[], notes: Set<string> = new Set()): Fr
   return { size, rel, container, classHead, classCode };
 }
 
-/** Aggregated, weighted file-to-file connections (imports excluded). */
 export function fileLinks(nodes: GNode[], edges: GEdge[]): Map<string, number> {
   const fileOf = new Map(nodes.filter((n) => n.kind !== "missing").map((n) => [n.id, n.module]));
   const links = new Map<string, number>();
@@ -208,7 +188,6 @@ function overlaps(a: Rect, b: Rect): boolean {
   );
 }
 
-/** Free spot for a new frame: right of its most-connected neighbour, moved down until nothing overlaps. */
 export function placeNear(id: string, w: number, h: number, rects: Map<string, Rect>, links: Map<string, number>): XY {
   const weight = new Map<string, number>();
   for (const [k, v] of links) {
@@ -246,7 +225,6 @@ export function placeNear(id: string, w: number, h: number, rects: Map<string, R
   return { x: cand.x, y: cand.y };
 }
 
-/** Pushes frames that overlap a grown frame downward, cascading; returns ids that moved. */
 export function resolveOverlaps(rects: Map<string, Rect>, grown: Iterable<string>): Set<string> {
   const moved = new Set<string>();
   const queue = [...grown];

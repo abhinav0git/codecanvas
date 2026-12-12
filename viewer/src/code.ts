@@ -3,11 +3,9 @@ import python from "highlight.js/lib/languages/python";
 
 hljs.registerLanguage("python", python);
 
-/** Card code metrics; must match `.card-code` in styles.css. */
 export const CODE_LINE_H = 16;
 export const CODE_CHAR_W = 6.95;
 
-/** Removes the indentation shared by every non-blank line and expands tabs. */
 export function dedent(text: string): string {
   const lines = text.replace(/\t/g, "    ").split("\n");
   const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length);
@@ -21,12 +19,10 @@ export function escape(text: string): string {
 
 const cache = new Map<string, string>();
 
-/** Already-highlighted HTML for a snippet, if it was highlighted before. */
 export function cachedHighlight(source: string): string | undefined {
   return cache.get(source);
 }
 
-/** Syntax-highlighted HTML for a snippet, cached by source text. */
 export function highlight(source: string): string {
   const hit = cache.get(source);
   if (hit !== undefined) return hit;
@@ -68,10 +64,6 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-/**
- * Highlighted HTML for a snippet, computed in a worker; calls `done` once it is ready (at once if cached).
- * Returns a cancel function. Falls back to highlighting on the main thread when workers are unavailable.
- */
 export function highlightLater(source: string, done: (html: string) => void): () => void {
   const hit = cache.get(source);
   if (hit !== undefined) {
@@ -95,7 +87,6 @@ export function highlightLater(source: string, done: (html: string) => void): ()
   };
 }
 
-/** Zoom at which card code is drawn as real text: small text stays legible longer on high-density screens. */
 export function codeZoom(): number {
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   return Math.min(0.4, Math.max(0.25, 0.55 / dpr));
@@ -103,7 +94,6 @@ export function codeZoom(): number {
 
 type Shape = { indent: number; len: number; kind: "kw" | "str" | "com" | "dec" | "plain" };
 
-/** Per-line outline of a snippet: indentation, length and the dominant kind of the line. */
 export function codeShape(code: string): Shape[] {
   return code.split("\n").map((line) => {
     const indent = line.length - line.trimStart().length;
@@ -121,10 +111,6 @@ const urgentQueue: (() => void)[] = [];
 const drawQueue: (() => void)[] = [];
 let drawScheduled = false;
 
-/**
- * Runs small jobs a few milliseconds per frame, so mounting or restyling many cards never blocks panning.
- * Urgent jobs (things on screen) run before the rest.
- */
 export function queueDraw(job: () => void, urgent = false): () => void {
   let cancelled = false;
   (urgent ? urgentQueue : drawQueue).push(() => {

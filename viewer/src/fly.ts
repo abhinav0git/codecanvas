@@ -1,18 +1,11 @@
 import type { ReactFlowInstance } from "@xyflow/react";
 
-/** Target of a flight: the canvas point to centre and the zoom to end at. */
 export type FlyTarget = { cx: number; cy: number; zoom: number };
 
-/** How much the camera pulls back on long flights (van Wijk and Nuij's rho; higher pulls back more). */
 const RHO = 1.4;
 const MIN_MS = 380;
 const MAX_MS = 1300;
 
-/**
- * Smooth zoom-and-pan between two views (van Wijk and Nuij, "Smooth and efficient zooming and panning"): the camera
- * pulls back just enough to keep both places in view, glides, and comes back in, so a jump across the map reads as
- * one continuous move instead of a cut. Views are [centre x, centre y, visible width] in canvas units.
- */
 function zoomPath(p0: [number, number, number], p1: [number, number, number]) {
   const [ux0, uy0, w0] = p0;
   const [ux1, uy1, w1] = p1;
@@ -21,7 +14,6 @@ function zoomPath(p0: [number, number, number], p1: [number, number, number]) {
   const d2 = dx * dx + dy * dy;
   const r2 = RHO * RHO;
   if (d2 < 1e-6) {
-    // same place: only the zoom changes
     const S = Math.log(w1 / w0) / RHO;
     return { S: Math.abs(S), at: (t: number) => [ux0, uy0, w0 * Math.exp(RHO * t * S)] as const };
   }
@@ -47,10 +39,6 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 let running = 0;
 let stopListening: (() => void) | null = null;
 
-/**
- * Flies the camera to `target` and returns how long the flight takes in ms. A new flight, a wheel turn or a press on
- * the canvas stops the current one where it is.
- */
 export function flyTo(rf: ReactFlowInstance, target: FlyTarget): number {
   cancelFlight();
   const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
@@ -62,7 +50,6 @@ export function flyTo(rf: ReactFlowInstance, target: FlyTarget): number {
   const path = zoomPath(from, to);
   const duration = Math.round(Math.min(MAX_MS, Math.max(MIN_MS, path.S * 520)));
   const t0 = performance.now();
-  // only the user grabbing the canvas stops a flight, not clicks on buttons or the dock
   const stop = (e: Event) => {
     if (e.target instanceof Element && e.target.closest(".react-flow")) cancelFlight();
   };
