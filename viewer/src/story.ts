@@ -72,9 +72,12 @@ export function buildFlow(entry: string, idx: EdgeIndex, byId: Map<string, GNode
 }
 
 /** Where things start: CLI mains, `if __name__ == "__main__"` blocks, routes and handlers, tests. */
-export type Entry = { id: string; label: string; file: string; group: "main" | "route" | "test" };
+export type Entry = { id: string; label: string; file: string; group: "main" | "route" | "test"; steps: number };
 
-export function entryPoints(nodes: GNode[], idx: EdgeIndex): Entry[] {
+/** A flow needs more steps than this to be listed: shorter ones are read faster on the card itself. */
+export const FLOW_MIN_STEPS = 3;
+
+export function entryPoints(nodes: GNode[], idx: EdgeIndex, byId: Map<string, GNode>, hubs: Map<string, number>): Entry[] {
   const out: Entry[] = [];
   for (const n of nodes) {
     let group: Entry["group"] | null = null;
@@ -82,10 +85,12 @@ export function entryPoints(nodes: GNode[], idx: EdgeIndex): Entry[] {
     else if (n.tags.includes("entrypoint")) group = "route";
     else if (n.tags.includes("test") || (n.kind === "function" && n.name.startsWith("test_"))) group = "test";
     if (!group) continue;
-    // an entry that runs nothing has no story to tell
+    // an entry that runs little has no story to tell
     if (!callsInOrder(n.id, idx).length) continue;
+    const steps = buildFlow(n.id, idx, byId, hubs).length;
+    if (steps <= FLOW_MIN_STEPS) continue;
     const label = n.kind === "main" ? `${n.file.split("/").pop()} (__main__)` : n.qualname;
-    out.push({ id: n.id, label, file: n.file, group });
+    out.push({ id: n.id, label, file: n.file, group, steps });
   }
   const rank = { main: 0, route: 1, test: 2 };
   return out.sort((a, b) => rank[a.group] - rank[b.group] || a.file.localeCompare(b.file) || a.label.localeCompare(b.label));
