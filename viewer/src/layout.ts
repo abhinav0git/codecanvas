@@ -44,6 +44,18 @@ export function cardSize(n: GNode, note = false): { w: number; h: number } {
   return { w, h };
 }
 
+/**
+ * Middle of the row that shows file line `line` on a card drawn at `rect`, or null when that line is not on the card
+ * (before the definition, or cut off by the shown-lines limit). Lines start where the card's code starts.
+ */
+export function cardRowY(n: GNode, rect: { y: number }, line: number): number | null {
+  const k = line - n.line;
+  if (k < 0) return null;
+  const shown = cardCode(n).code.split("\n").length;
+  if (k >= shown) return null;
+  return rect.y + CARD_HEAD_H + k * CODE_LINE_H + CODE_LINE_H / 2;
+}
+
 /** Width of a card without layout context (missing references, fallbacks). */
 export const CARD_W = CARD_MIN_W;
 
